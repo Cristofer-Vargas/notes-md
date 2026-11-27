@@ -34,6 +34,7 @@ export interface VaultSnapshot {
 }
 
 export interface ElectronAPI {
+  platform: string
   listSideNotes: (vaultPath: string) => Promise<SideNote[]>
   createSideNote: (vaultPath: string, data: Omit<SideNote, 'id' | 'createdAt' | 'updatedAt'>) => Promise<SideNote>
   updateSideNote: (vaultPath: string, note: SideNote) => Promise<SideNote>
@@ -122,6 +123,10 @@ export interface ElectronAPI {
   openImageWindow: (vaultPath: string, relativePath: string, fileName: string) => Promise<void>
   openSettingsWindow: () => Promise<void>
   closeCurrentWindow: () => Promise<void>
+  minimizeCurrentWindow: () => Promise<void>
+  toggleMaximizeCurrentWindow: () => Promise<boolean>
+  isCurrentWindowMaximized: () => Promise<boolean>
+  onWindowMaximizedChanged: (callback: (isMaximized: boolean) => void) => () => void
   broadcastSettings: (settings: unknown) => Promise<void>
   onSettingsChanged: (callback: (settings: unknown) => void) => () => void
   getAppRuntimeInfo: () => Promise<AppRuntimeInfo>

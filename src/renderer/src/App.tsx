@@ -31,6 +31,7 @@ import { InputPromptModal } from './components/modals/InputPromptModal'
 import { WikiLinkHoverPreview } from './components/editor/WikiLinkHoverPreview'
 import { DiscordLoadingScreen } from './components/common/DiscordLoadingScreen'
 import { Badge, Button, IconButton } from './components/ui'
+import { WindowTitleBar } from './components/window/WindowTitleBar'
 import {
   DEFAULT_DISCORD_PRESENCE_SETTINGS,
   normalizeDiscordPresenceSettings
@@ -1317,6 +1318,7 @@ export function App(): React.ReactElement {
 
   return (
     <div className="h-screen w-screen flex flex-col bg-surface-bg text-content-primary overflow-hidden relative">
+      {window.electronAPI.platform === 'win32' && <WindowTitleBar />}
       {/* Floating Toggle Left Sidebar Button (when sidebar is closed) */}
       {!settings.showLeftSidebar && !isZenMode && (
         <div className="absolute top-1 left-1.5 z-30 pointer-events-auto">

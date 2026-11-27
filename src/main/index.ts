@@ -135,6 +135,8 @@ function createWindow(): void {
     y: savedWindowState.y,
     minWidth: 800,
     minHeight: 540,
+    frame: process.platform !== 'win32',
+    resizable: true,
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#282a36',
@@ -149,6 +151,13 @@ function createWindow(): void {
 
   primaryWindow = mainWindow
   applyWindowEnvironmentTitle(mainWindow)
+  const broadcastMaximizedState = (): void => {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:maximized-state', mainWindow.isMaximized())
+    }
+  }
+  mainWindow.on('maximize', broadcastMaximizedState)
+  mainWindow.on('unmaximize', broadcastMaximizedState)
   mainWindow.on('focus', () => {
     appUpdateService?.maybeCheckOnFocus()
   })
@@ -682,6 +691,23 @@ app.whenReady().then(() => {
       win.close()
     }
     return true
+  })
+
+  ipcMain.handle('window:minimize-current', (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.minimize()
+  })
+
+  ipcMain.handle('window:toggle-maximize-current', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win || win.isDestroyed()) return false
+    if (win.isMaximized()) win.unmaximize()
+    else win.maximize()
+    return win.isMaximized()
+  })
+
+  ipcMain.handle('window:is-maximized', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    return Boolean(win && !win.isDestroyed() && win.isMaximized())
   })
 
   ipcMain.handle('settings:broadcast', async (_event, newSettings: unknown) => {

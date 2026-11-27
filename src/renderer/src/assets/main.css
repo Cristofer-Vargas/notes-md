@@ -245,6 +245,15 @@ body {
 /* A compact editorial language shared by the desktop chrome. */
 button svg { stroke-width: 1.7; }
 
+.window-titlebar-drag {
+  app-region: drag;
+  -webkit-app-region: drag;
+}
+.window-titlebar-controls {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
+
 .settings-window { font-family: Geist, 'Segoe UI', sans-serif; }
 [data-theme='light'] .app-logo { content: url('./logo-black.png'); }
 [data-theme='dark'] .app-logo { content: url('./logo-white.png'); }

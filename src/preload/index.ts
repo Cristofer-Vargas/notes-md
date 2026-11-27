@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webFrame } from 'electron'
 import type { ElectronAPI, VaultSnapshot } from './index.d'
 
 const api: ElectronAPI = {
+  platform: process.platform,
   listSideNotes: (vaultPath) => ipcRenderer.invoke('side-notes:list', vaultPath),
   createSideNote: (vaultPath, data) => ipcRenderer.invoke('side-notes:create', vaultPath, data),
   updateSideNote: (vaultPath, note) => ipcRenderer.invoke('side-notes:update', vaultPath, note),
@@ -164,6 +165,14 @@ const api: ElectronAPI = {
     ipcRenderer.invoke('window:open-image', vaultPath, relativePath, fileName),
   openSettingsWindow: () => ipcRenderer.invoke('window:open-settings'),
   closeCurrentWindow: () => ipcRenderer.invoke('window:close-current'),
+  minimizeCurrentWindow: () => ipcRenderer.invoke('window:minimize-current'),
+  toggleMaximizeCurrentWindow: () => ipcRenderer.invoke('window:toggle-maximize-current'),
+  isCurrentWindowMaximized: () => ipcRenderer.invoke('window:is-maximized'),
+  onWindowMaximizedChanged: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, isMaximized: boolean): void => callback(isMaximized)
+    ipcRenderer.on('window:maximized-state', listener)
+    return () => { ipcRenderer.removeListener('window:maximized-state', listener) }
+  },
   broadcastSettings: (settings: unknown) => ipcRenderer.invoke('settings:broadcast', settings),
   onSettingsChanged: (callback: (settings: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, settings: unknown): void => {
