@@ -320,6 +320,14 @@ button svg { stroke-width: 1.7; }
   color: #f8f8f2;
 }
 
+.ProseMirror .inline-icon-selected {
+  background: rgba(98, 114, 164, 0.35);
+}
+
+[data-theme='dark'] .ProseMirror .inline-icon-selected {
+  background: #44475a;
+}
+
 /* TipTap WYSIWYG Document Styles */
 .ProseMirror {
   outline: none;

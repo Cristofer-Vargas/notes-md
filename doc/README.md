@@ -34,6 +34,8 @@ Para navegar pelos conceitos no seu próprio ritmo, dividimos o conteúdo em cap
 8. **[Arquitetura do Canvas Infinito (`arquitetura-do-canvas.md`)](arquitetura-do-canvas.md)** *(Planejamento)*  
    *Especificação futura do Canvas visual estilo Obsidian (`.canvas`), baseada no padrão aberto JSON Canvas, com tipos de nós e opções arquiteturais de implementação.*
 
+9. **[Licenças do Seletor de Ícones (`licencas-de-icones.md`)](licencas-de-icones.md)** — Coleções utilizadas, logos incluídos e critérios de licença do seletor de ícones das notas.
+
 ---
 
 ## 💡 Glossário Rápido de Termos Técnicos

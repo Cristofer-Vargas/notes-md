@@ -21,6 +21,7 @@ import { FontSizeExtension } from './extensions/FontSizeExtension'
 import { WikiLinkExtension } from './extensions/WikiLinkExtension'
 import { CustomCodeBlock, lowlight } from './extensions/CustomCodeBlock'
 import { CustomHighlight } from './extensions/CustomHighlight'
+import { InlineIcon } from './extensions/InlineIconExtension'
 import { preprocessMarkdownForEditor } from '../../services/noteIndexer'
 import type { VaultNoteData } from '../../../../preload/index.d'
 import type { IndexedNoteMeta } from '../../types/app'
@@ -72,6 +73,7 @@ const NoteWysiwygContent: React.FC<{ content: string }> = ({ content }) => {
       TaskItem.configure({ nested: true }),
       Link.configure({ openOnClick: false }),
       Image,
+      InlineIcon,
       WikiLinkExtension
     ],
     content: prepared

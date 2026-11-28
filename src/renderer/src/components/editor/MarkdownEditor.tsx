@@ -48,6 +48,7 @@ import { WikiLinkHoverPreview } from './WikiLinkHoverPreview'
 import { CustomCodeBlock, lowlight } from './extensions/CustomCodeBlock'
 import { CustomHighlight } from './extensions/CustomHighlight'
 import { VaultAudio } from './extensions/VaultAudioExtension'
+import { InlineIcon } from './extensions/InlineIconExtension'
 import { HeadingFold, foldedHeadingsContainingRange, getFoldedHeadingReferences, headingFoldKey, restoreFoldedHeadings, type FoldedHeadingReference } from './extensions/HeadingFold'
 import {
   applyHighlightColor,
@@ -588,6 +589,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       }),
       Image,
       VaultAudio.configure({ getVaultPath: () => vaultPathRef.current }),
+      InlineIcon,
       WikiLinkExtension,
       Placeholder.configure({
         placeholder:
@@ -1518,6 +1520,20 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     updateRawMarkdown(e.target.value)
   }
 
+  const insertIconShortcodeInSource = (shortcode: string): void => {
+    const input = sourceRef.current
+    const from = input?.selectionStart ?? rawMarkdown.length
+    const to = input?.selectionEnd ?? from
+    const nextMarkdown = `${rawMarkdown.slice(0, from)}${shortcode}${rawMarkdown.slice(to)}`
+    updateRawMarkdown(nextMarkdown)
+    window.requestAnimationFrame(() => {
+      if (!input) return
+      input.focus()
+      const cursor = from + shortcode.length
+      input.setSelectionRange(cursor, cursor)
+    })
+  }
+
   // Handle click & hover on [[WikiLink]] nodes and external links inside the editor
   // Normal click on a [[WikiLink]] places the cursor inside so it unfolds into [[Nota|Alias]] for inline editing (like Obsidian).
   // Clicking the ↗ trigger button OR Ctrl+Click navigates to the target note!
@@ -1673,6 +1689,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         isZenMode={isZenMode}
         onToggleZenMode={onToggleZenMode}
         onOpenWikiLinkPicker={handleOpenWikiPickerFromToolbar}
+        onInsertIconSource={insertIconShortcodeInSource}
         onOpenHelpModal={onOpenHelpModal}
         baseFontSize={settings.baseFontSize}
         onChangeBaseFontSize={(newSize) => onUpdateSettings({ baseFontSize: newSize })}

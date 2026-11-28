@@ -4,6 +4,7 @@ import { Input } from '../ui'
 import { SelectionButton } from '../ui/SelectionButton'
 import { BlockStyleSelect } from '../ui/BlockStyleSelect'
 import { ORANGE_HIGHLIGHT_COLOR } from './inlineFormatting'
+import { IconPicker } from './IconPicker'
 import {
   Undo2,
   Redo2,
@@ -49,6 +50,7 @@ interface EditorToolbarProps {
   isZenMode: boolean
   onToggleZenMode: () => void
   onOpenWikiLinkPicker: () => void
+  onInsertIconSource: (shortcode: string) => void
   onOpenHelpModal: () => void
   onOpenAudioRecorder: (trigger: HTMLElement | null) => void
   baseFontSize: number
@@ -120,6 +122,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   isZenMode,
   onToggleZenMode,
   onOpenWikiLinkPicker,
+  onInsertIconSource,
   onOpenHelpModal,
   onOpenAudioRecorder,
   baseFontSize,
@@ -569,6 +572,12 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <FileSymlink className="w-3.5 h-3.5" />
         <span>[[Nota]]</span>
       </SelectionButton>
+
+      <IconPicker
+        editor={editor}
+        isSourceMode={isSourceMode}
+        onInsertSource={onInsertIconSource}
+      />
 
       {/* External Link */}
       <div className="relative">
