@@ -31,7 +31,7 @@ O Notes-MD usa o **TipTap**, uma biblioteca moderna construída sobre o **ProseM
 - **Modo Híbrido**: você pode alternar a qualquer momento entre a edição visual (WYSIWYG) e o código Markdown puro (`Ctrl + /`), preservando o estado dos títulos recolhidos ao voltar ao editor visual.
 - **Títulos Recolhíveis (`HeadingFold`)**: títulos `H1`–`H6` possuem controle para recolher/expandir seu conteúdo sem afetar títulos irmãos ou pais, com estado lembrado na sessão e opção de estilo destacado configurável.
 - **Formatação Rápida e Blocos**:
-  - Selecione um trecho e pressione `*`, `_`, `~`, `` ` `` ou `=` para aplicar/alternar formatação inline, ou use `Ctrl + G` para aplicar marca-texto laranja (atalho personalizável nas Configurações).
+  - Selecione um trecho e pressione `*`, `_`, `~`, `` ` `` ou `=` para aplicar/alternar formatação inline, ou use `Ctrl + G` para aplicar ou remover o marca-texto automático, que acompanha o tema (atalho personalizável nas Configurações).
   - Mova blocos ou itens de lista para cima/baixo com `Ctrl + ↑` / `↓` e duplique com `Ctrl + Alt + ↑` / `↓`.
   - Copie trechos para a área de transferência como texto puro limpo.
   - Crie tabelas interativas, checklists (`- [ ]`), cores de texto, marca-texto multicolorido, blocos de código com realce sintático (`lowlight`) e diagramas **Mermaid.js** com alternância entre edição e visualização.

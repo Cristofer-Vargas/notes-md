@@ -21,6 +21,13 @@ describe('CustomHighlight', () => {
     expect(rendered.style).not.toContain('color: inherit')
 
     expect(attrs.color.renderHTML({ color: null })).toEqual({})
+    expect(attrs.color.renderHTML({ color: 'auto' })).toEqual({ 'data-color': 'auto' })
+
+    const autoEl = {
+      getAttribute: (name: string) => (name === 'data-color' ? 'auto' : null),
+      style: { backgroundColor: '' }
+    } as unknown as HTMLElement
+    expect(attrs.color.parseHTML(autoEl)).toBe('auto')
 
     const mockEl = {
       getAttribute: (name: string) => (name === 'data-color' ? '#bbf7d0' : null),

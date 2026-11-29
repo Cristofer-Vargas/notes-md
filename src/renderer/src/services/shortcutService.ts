@@ -114,8 +114,8 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
   },
   {
     id: 'highlightOrange',
-    label: 'Marca-texto laranja',
-    description: 'Aplica o destaque laranja ao texto selecionado',
+    label: 'Marca-texto automático',
+    description: 'Aplica ou remove o destaque adaptado ao tema',
     category: 'Editor',
     defaultKey: 'Ctrl+G'
   }

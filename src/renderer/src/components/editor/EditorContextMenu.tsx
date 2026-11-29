@@ -586,7 +586,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() =>
-            runAction(() => editor.chain().focus().toggleHighlight({ color: '#fef08a' }).run())
+            runAction(() => editor.chain().focus().toggleHighlight({ color: 'auto' }).run())
           }
           title="Destacar texto (Marca-texto)"
           className={`p-1.5 rounded-md transition-colors ${
@@ -898,8 +898,9 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                       )
                     }
                     title={h.name}
-                    className="h-6 rounded border border-black/10 text-[11px] font-bold text-slate-900 hover:scale-105 transition-transform"
-                    style={{ backgroundColor: h.color }}
+                    aria-label={`Marca-texto ${h.name}`}
+                    className={`h-6 rounded border border-surface-border text-[11px] font-bold hover:scale-105 transition-transform ${h.color === 'auto' ? 'text-content-primary' : 'text-slate-900'}`}
+                    style={{ backgroundColor: h.color === 'auto' ? 'var(--highlight-auto-bg)' : h.color }}
                   >
                     Aa
                   </SelectionButton>

@@ -22,6 +22,10 @@ export const CustomHighlight = Highlight.extend({
             return {}
           }
 
+          if (attributes.color === 'auto') {
+            return { 'data-color': 'auto' }
+          }
+
           return {
             'data-color': attributes.color,
             style: `background-color: ${attributes.color}`

@@ -4,6 +4,7 @@ import type { EditorView } from '@tiptap/pm/view'
 type InlineKey = '*' | '_' | '~' | '`' | '='
 
 export const ORANGE_HIGHLIGHT_COLOR = '#fed7aa'
+export const AUTO_HIGHLIGHT_COLOR = 'auto'
 
 export function inlineFormattingKey(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'isComposing'>): InlineKey | null {
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return null

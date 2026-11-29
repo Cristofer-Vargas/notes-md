@@ -92,6 +92,7 @@
   --code-border: #334155;
   --code-text: #f1f5f9;
   --note-italic-color: #4f46e5;
+  --highlight-auto-bg: #e0eab5;
   --editor-font-weight: 300;
 }
 
@@ -111,6 +112,7 @@
   --code-border: #383a4c;
   --code-text: #f8f8f2;
   --note-italic-color: #f1fa8c; /* Dracula Pastel Yellow para destaque sutil e elegante */
+  --highlight-auto-bg: #494461;
   --editor-font-weight: 300;
 }
 
@@ -133,6 +135,7 @@
   --code-border: #443c30;
   --code-text: #f4eee3;
   --note-italic-color: #b45309; /* Âmbar / terracota acolhedor */
+  --highlight-auto-bg: #fed7aa;
   --editor-font-weight: 300;
 }
 
@@ -805,6 +808,11 @@ button svg { stroke-width: 1.7; }
 
 .ProseMirror mark[style*='color: inherit'] {
   color: #0f172a !important;
+}
+
+.ProseMirror mark[data-color='auto'] {
+  background-color: var(--highlight-auto-bg);
+  color: var(--text-primary);
 }
 
 /* Tables */

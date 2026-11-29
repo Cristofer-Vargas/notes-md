@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Schema } from '@tiptap/pm/model'
 import { EditorState, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
-import { applyInlineFormatting, inlineFormattingKey, wrapMarkdownSelection } from '../inlineFormatting'
+import { applyHighlightColor, applyInlineFormatting, AUTO_HIGHLIGHT_COLOR, inlineFormattingKey, wrapMarkdownSelection, wrapMarkdownSelectionWithHighlightColor } from '../inlineFormatting'
 
 const schema = new Schema({
   nodes: {
@@ -12,7 +12,7 @@ const schema = new Schema({
     text: { group: 'inline' }
   },
   marks: {
-    bold: {}, italic: {}, strike: {}, code: { excludes: '_' }, highlight: {}
+    bold: {}, italic: {}, strike: {}, code: { excludes: '_' }, highlight: { attrs: { color: { default: null } } }
   }
 })
 
@@ -27,6 +27,17 @@ function makeView(block = 'paragraph', selection = [1, 6]): EditorView {
 }
 
 describe('formatação inline pela seleção', () => {
+  it('aplica e remove o marca-texto automático no editor visual e no Markdown', () => {
+    const view = makeView()
+    expect(applyHighlightColor(view, AUTO_HIGHLIGHT_COLOR)).toBe(true)
+    expect(schema.marks.highlight.isInSet(view.state.doc.nodeAt(1)!.marks)?.attrs.color).toBe('auto')
+    expect(applyHighlightColor(view, AUTO_HIGHLIGHT_COLOR)).toBe(true)
+    expect(view.state.doc.rangeHasMark(1, 6, schema.marks.highlight)).toBe(false)
+
+    const wrapped = wrapMarkdownSelectionWithHighlightColor('texto', 0, 5, AUTO_HIGHLIGHT_COLOR)!
+    expect(wrapped.value).toBe('<mark data-color="auto">texto</mark>')
+    expect(wrapMarkdownSelectionWithHighlightColor(wrapped.value, wrapped.start, wrapped.end, AUTO_HIGHLIGHT_COLOR)?.value).toBe('texto')
+  })
   it('identifica os símbolos digitados sem interferir em atalhos ou composição', () => {
     const event = { key: '*', ctrlKey: false, metaKey: false, altKey: false, isComposing: false }
     expect(inlineFormattingKey(event)).toBe('*')

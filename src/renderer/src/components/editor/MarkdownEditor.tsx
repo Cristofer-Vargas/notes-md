@@ -54,7 +54,7 @@ import {
   applyHighlightColor,
   applyInlineFormatting,
   inlineFormattingKey,
-  ORANGE_HIGHLIGHT_COLOR,
+  AUTO_HIGHLIGHT_COLOR,
   wrapMarkdownSelection,
   wrapMarkdownSelectionWithHighlightColor
 } from './inlineFormatting'
@@ -764,7 +764,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         }
         if (
           matchesShortcut(event, getShortcutKey(settings, 'highlightOrange')) &&
-          applyHighlightColor(view, ORANGE_HIGHLIGHT_COLOR)
+          applyHighlightColor(view, AUTO_HIGHLIGHT_COLOR)
         ) {
           event.preventDefault()
           return true
@@ -1905,7 +1905,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                     textarea.value,
                     textarea.selectionStart,
                     textarea.selectionEnd,
-                    ORANGE_HIGHLIGHT_COLOR
+                    AUTO_HIGHLIGHT_COLOR
                   )
                   if (wrapped) {
                     e.preventDefault()

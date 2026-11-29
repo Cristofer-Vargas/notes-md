@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/react'
 import { Input } from '../ui'
 import { SelectionButton } from '../ui/SelectionButton'
 import { BlockStyleSelect } from '../ui/BlockStyleSelect'
-import { ORANGE_HIGHLIGHT_COLOR } from './inlineFormatting'
+import { AUTO_HIGHLIGHT_COLOR, ORANGE_HIGHLIGHT_COLOR } from './inlineFormatting'
 import { IconPicker } from './IconPicker'
 import {
   Undo2,
@@ -59,6 +59,7 @@ interface EditorToolbarProps {
 }
 
 export const HIGHLIGHT_COLORS = [
+  { name: 'Automático', color: AUTO_HIGHLIGHT_COLOR },
   { name: 'Amarelo Solar', color: '#fef08a' },
   { name: 'Laranja Quente', color: ORANGE_HIGHLIGHT_COLOR },
   { name: 'Rosa Coral', color: '#fecdd3' },
@@ -407,8 +408,9 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                     closeMenus()
                   }}
                   title={h.name}
-                  className="h-7 rounded-sm border border-black/10 flex items-center justify-center text-[11px] font-bold text-slate-900 hover:scale-105 transition-transform"
-                  style={{ backgroundColor: h.color }}
+                  aria-label={`Marca-texto ${h.name}`}
+                  className={`h-7 rounded-sm border border-surface-border flex items-center justify-center text-[11px] font-bold hover:scale-105 transition-transform ${h.color === AUTO_HIGHLIGHT_COLOR ? 'text-content-primary' : 'text-slate-900'}`}
+                  style={{ backgroundColor: h.color === AUTO_HIGHLIGHT_COLOR ? 'var(--highlight-auto-bg)' : h.color }}
                 >
                   Aa
                 </SelectionButton>
