@@ -5,11 +5,19 @@ import {
   buildVaultIndex,
   updateWikiLinksAfterRename,
   preprocessMarkdownForEditor,
-  postprocessMarkdownFromEditor
+  postprocessMarkdownFromEditor,
+  countWords
 } from '../noteIndexer'
 import type { VaultNoteData } from '../../../../preload/index.d'
 
 describe('noteIndexer — Obsidian WikiLinks & Backlinks Engine', () => {
+  it('conta palavras legíveis sem contar ícones, endereços ou pontuação', () => {
+    expect(countWords('Olá, mundo!\n\nSão 3 palavras? :github:')).toBe(5)
+    expect(countWords('[[Notas/Projeto|Meu projeto]] e [documentação](https://exemplo.com)')).toBe(4)
+    expect(countWords('... :github: https://exemplo.com ![imagem](foto.png)')).toBe(0)
+    expect(countWords('```js\nconst nome = 1\n```')).toBe(3)
+    expect(countWords('guarda-chuva e ação')).toBe(3)
+  })
   it('extrai [[WikiLinks]] simples e com alias ignorando blocos de código', () => {
     const md = `# Título Principal
 Texto com [[Nota A]] e também [[Projetos/Nota B|Apelido B]].

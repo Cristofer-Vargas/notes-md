@@ -106,12 +106,14 @@ export function createCleanExcerpt(content: string, maxLength = 220): string {
 
 export function countWords(content: string): number {
   const clean = content
+    .replace(/^\s*(```+|~~~+)[^\n]*$/gm, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, alias) => alias || target)
-    .replace(/[#*_~`>|()-]/g, ' ')
-    .trim()
-  if (!clean) return 0
-  return clean.split(/\s+/).filter(Boolean).length
+    .replace(/:[a-z0-9-]+:(?:\{color="#[\da-fA-F]{6}"\})?/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+  return (clean.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu) ?? []).length
 }
 
 export function resolveWikiLinkTarget(

@@ -21,7 +21,6 @@ import TaskItem from '@tiptap/extension-task-item'
 import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
-import CharacterCount from '@tiptap/extension-character-count'
 import Subscript from '@tiptap/extension-subscript'
 import Superscript from '@tiptap/extension-superscript'
 
@@ -246,6 +245,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   const disposeSideEditor = useCallback((instance: Editor) => setSideEditor((current) => current === instance ? null : current), [])
   const [isSourceMode, setIsSourceMode] = useState(false)
   const [rawMarkdown, setRawMarkdown] = useState('')
+  const [wordCount, setWordCount] = useState(0)
   const [noteTitleInput, setNoteTitleInput] = useState('')
   const [isRenaming, setIsRenaming] = useState(false)
   const titleInputRef = useRef<HTMLTextAreaElement>(null)
@@ -594,8 +594,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       Placeholder.configure({
         placeholder:
           'Comece a escrever sua nota... Digite [[ para conectar a outra nota ou use a barra WYSIWYG acima.'
-      }),
-      CharacterCount
+      })
     ],
     []
   )
@@ -618,6 +617,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       }
     },
     onUpdate: ({ editor: ed }) => {
+      setWordCount(countWords(ed.state.doc.textBetween(0, ed.state.doc.content.size, '\n', ' ')))
       if (isInternalUpdateRef.current) return
 
       // Fast check for [[ autocomplete trigger
@@ -1031,6 +1031,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       hasPendingSaveRef.current = false
       lastSavedMarkdownRef.current = ''
       setRawMarkdown('')
+      setWordCount(0)
       setNoteTitleInput('')
       return
     }
@@ -1061,6 +1062,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         isInternalUpdateRef.current = true
         const prepared = preprocessMarkdownForEditor(activeNote.content)
         editor.commands.setContent(prepared, false)
+        setWordCount(countWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n', ' ')))
         restoreHeadingFolds(editor, activeNote.relativePath, activeNote.fullPath)
         isInternalUpdateRef.current = false
         hydratedEditorRef.current = { editor, path: activeNote.fullPath }
@@ -1092,6 +1094,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         isInternalUpdateRef.current = true
         const prepared = preprocessMarkdownForEditor(activeNote.content)
         editor.commands.setContent(prepared, false)
+        setWordCount(countWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n', ' ')))
         restoreHeadingFolds(editor, activeNote.relativePath, activeNote.fullPath)
         isInternalUpdateRef.current = false
         hydratedEditorRef.current = { editor, path: activeNote.fullPath }
@@ -1467,6 +1470,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       isInternalUpdateRef.current = true
       try {
         editor.commands.setContent(preprocessMarkdownForEditor(rawMarkdown), false)
+        setWordCount(countWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n', ' ')))
         restoreHeadingFolds(editor, activeNote.relativePath, activeNote.fullPath)
       } finally {
         isInternalUpdateRef.current = false
@@ -1487,6 +1491,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       const previousDoc = editor.state.doc
       isInternalUpdateRef.current = true
       editor.commands.setContent(preprocessMarkdownForEditor(nextMd), false)
+      setWordCount(countWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, '\n', ' ')))
       isInternalUpdateRef.current = false
       const nextDoc = editor.state.doc
       for (const note of sideNotesRef.current.notesRef.current) {
@@ -1645,7 +1650,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     )
   }
 
-  const wordCount = (editor?.storage as any)?.characterCount?.words?.() ?? countWords(rawMarkdown)
   const readingTimeMin = Math.max(1, Math.ceil(wordCount / 200))
   const isNoteLoading = isRenaming || readyNoteKey !== activeNote.fullPath || activeNoteKeyRef.current !== activeNote.fullPath
   const resolvedHoverNote = hoverPreview
