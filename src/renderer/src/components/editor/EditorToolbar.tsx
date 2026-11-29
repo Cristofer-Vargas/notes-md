@@ -53,6 +53,7 @@ interface EditorToolbarProps {
   onInsertIconSource: (shortcode: string) => void
   onOpenHelpModal: () => void
   onOpenAudioRecorder: (trigger: HTMLElement | null) => void
+  sideNoteControls: React.ReactNode
   baseFontSize: number
   onChangeBaseFontSize: (newSize: number) => void
 }
@@ -125,6 +126,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onInsertIconSource,
   onOpenHelpModal,
   onOpenAudioRecorder,
+  sideNoteControls,
   baseFontSize,
   onChangeBaseFontSize
 }) => {
@@ -948,6 +950,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       >
         <Workflow className="w-4 h-4 text-accent" />
       </ToolBtn>
+
+      {sideNoteControls}
 
       {/* Right-aligned Mode Toggles: Raw Markdown Source, Zen Mode, Help */}
       <div className="ml-auto flex items-center gap-1">

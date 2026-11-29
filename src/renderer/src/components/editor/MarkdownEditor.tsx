@@ -1691,6 +1691,26 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         onOpenWikiLinkPicker={handleOpenWikiPickerFromToolbar}
         onInsertIconSource={insertIconShortcodeInSource}
         onOpenHelpModal={onOpenHelpModal}
+        sideNoteControls={
+          <div className="flex items-center gap-1">
+            {hasAttachedSideNotes && <IconButton
+              size="sm"
+              isActive={sideNotesAreCompact}
+              disabled={compactSideNotes}
+              tooltip={compactSideNotes
+                ? 'Observações recolhidas por falta de espaço'
+                : manuallyCompactSideNotes ? 'Expandir observações' : 'Recolher observações para ícones'}
+              icon={sideNotesAreCompact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                const collapsed = !manuallyCompactSideNotes
+                setManuallyCompactSideNotes(collapsed)
+                saveNoteViewState(vaultPath, activeNote.relativePath, { sideNotesCollapsed: collapsed })
+              }}
+            />}
+            <Button size="xs" variant="ghost" leftIcon={<MessageSquarePlus className="h-4 w-4" />} onMouseDown={(event) => event.preventDefault()} onClick={() => void createSideAnnotation()}>Adicionar observação</Button>
+          </div>
+        }
         baseFontSize={settings.baseFontSize}
         onChangeBaseFontSize={(newSize) => onUpdateSettings({ baseFontSize: newSize })}
         onOpenAudioRecorder={(trigger) => {
@@ -1735,23 +1755,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           return inserted
         }}
       />}
-      <div className="flex items-center justify-end gap-1 border-b border-surface-border px-2 py-1">
-        {hasAttachedSideNotes && <IconButton
-          size="sm"
-          isActive={sideNotesAreCompact}
-          disabled={compactSideNotes}
-          tooltip={compactSideNotes
-            ? 'Observações recolhidas por falta de espaço'
-            : manuallyCompactSideNotes ? 'Expandir observações' : 'Recolher observações para ícones'}
-          icon={sideNotesAreCompact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          onClick={() => {
-            const collapsed = !manuallyCompactSideNotes
-            setManuallyCompactSideNotes(collapsed)
-            saveNoteViewState(vaultPath, activeNote.relativePath, { sideNotesCollapsed: collapsed })
-          }}
-        />}
-        <Button size="xs" variant="ghost" leftIcon={<MessageSquarePlus className="h-4 w-4" />} onMouseDown={(event) => event.preventDefault()} onClick={() => void createSideAnnotation()}>Adicionar observação</Button>
-      </div>
       {sideNotes.error && <div role="alert" className="border-b border-surface-border px-3 py-2 text-xs text-content-primary">{sideNotes.error}</div>}
 
       {/* Scrollable Document Canvas */}
