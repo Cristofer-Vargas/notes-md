@@ -1,3 +1,17 @@
+# [1.8.0](https://github.com/Cristofer-Vargas/notes-md/compare/v1.7.0...v1.8.0) (2026-11-30)
+
+
+### Correções
+
+* ajustado contador de palavras no editor que para de contar ao mudar a visualização ([](https://github.com/Cristofer-Vargas/notes-md/commit/67a4e2a2778896e1794463b42c8ab6133b00e9b3))
+* realocando ferramenta de adição de observação na nota ([](https://github.com/Cristofer-Vargas/notes-md/commit/7fe10e75a93d16704d8c7e7bfa8c72cc8dff93fa))
+
+
+### Novos Recursos
+
+* adicionado sistema de ícones com font awesome ([](https://github.com/Cristofer-Vargas/notes-md/commit/accd5324fcfbeb48258b24a9b5050c16933dbfdd))
+* marca texto tem opção de cor automática que muda conforme o tema atual ([](https://github.com/Cristofer-Vargas/notes-md/commit/36438ef3ea541d28aad60be31ad7eaaba0ea4376))
+
 # [1.7.0](https://github.com/Cristofer-Vargas/notes-md/compare/v1.6.0...v1.7.0) (2026-11-26)
 
 
