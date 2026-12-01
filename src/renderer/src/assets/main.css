@@ -295,6 +295,10 @@ button svg { stroke-width: 1.7; }
 .app-context-menu .absolute { border-radius: 2px; }
 
 /* Custom Scrollbar */
+.note-document-scroll {
+  scrollbar-gutter: stable;
+}
+
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;

@@ -1781,7 +1781,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           }
         }}
         aria-busy={isNoteLoading}
-        className={`h-full overflow-y-auto ${
+        className={`note-document-scroll h-full overflow-y-auto ${
           settings.canvasStyle === 'paper' ? 'px-6 py-6 md:px-10 md:py-8' : 'px-0 py-0'
         }`}
       >
