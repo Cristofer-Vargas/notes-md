@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/react'
 import { Input } from '../ui'
 import { SelectionButton } from '../ui/SelectionButton'
@@ -38,6 +38,7 @@ import {
   HelpCircle,
   ChevronDown,
   Plus,
+  MoreHorizontal,
   Trash2,
   Subscript as SubscriptIcon,
   Superscript as SuperscriptIcon
@@ -133,22 +134,41 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 }) => {
   const audioButtonRef = useRef<HTMLButtonElement>(null)
   const [openDropdown, setOpenDropdown] = useState<
-    null | 'highlight' | 'color' | 'typography' | 'align' | 'table' | 'link' | 'image'
+    null | 'highlight' | 'color' | 'typography' | 'align' | 'table' | 'link' | 'image' | 'media' | 'lists' | 'codeBlocks'
   >(null)
   const [linkUrl, setLinkUrl] = useState('')
   const [imageUrl, setImageUrl] = useState('')
+  const [toolbarWidth, setToolbarWidth] = useState(0)
+  const [isMoreToolsOpen, setIsMoreToolsOpen] = useState(false)
   const toolbarRef = useRef<HTMLDivElement | null>(null)
+  const isCompactToolbar = toolbarWidth > 0 && toolbarWidth < 1050
+  const isVeryCompactToolbar = toolbarWidth > 0 && toolbarWidth < 700
 
   useEffect(() => {
-    if (!openDropdown) return
+    if (!openDropdown && !isMoreToolsOpen) return
     const handleOutsideMouseDown = (e: MouseEvent): void => {
       if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
         setOpenDropdown(null)
+        setIsMoreToolsOpen(false)
       }
     }
     window.addEventListener('mousedown', handleOutsideMouseDown)
     return () => window.removeEventListener('mousedown', handleOutsideMouseDown)
-  }, [openDropdown])
+  }, [openDropdown, isMoreToolsOpen])
+
+  useLayoutEffect(() => {
+    const toolbar = toolbarRef.current
+    if (!toolbar) return
+    const measure = (): void => setToolbarWidth(toolbar.getBoundingClientRect().width)
+    const observer = new ResizeObserver(measure)
+    observer.observe(toolbar)
+    measure()
+    return () => observer.disconnect()
+  }, [editor])
+
+  useEffect(() => {
+    setIsMoreToolsOpen(false)
+  }, [isCompactToolbar, isVeryCompactToolbar])
 
   if (!editor) return null
 
@@ -222,6 +242,24 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
       data-editor-toolbar
       className="relative z-30 bg-surface-bg border-b border-surface-border px-3 py-1.5 flex flex-wrap items-center gap-1 select-none"
     >
+      {isVeryCompactToolbar && (
+        <ToolBtn
+          active={isMoreToolsOpen}
+          onClick={() => {
+            setOpenDropdown(null)
+            setIsMoreToolsOpen((open) => !open)
+          }}
+          title="Abrir conjunto de ferramentas"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+          <ChevronDown className="h-3 w-3 opacity-70" />
+        </ToolBtn>
+      )}
+      <div className={isVeryCompactToolbar
+        ? isMoreToolsOpen
+          ? 'absolute right-0 top-full mt-1.5 z-50 flex w-[min(680px,calc(100vw-1rem))] flex-wrap items-center gap-1 rounded-sm border border-surface-border bg-surface-bg p-2 shadow-xl'
+          : 'hidden'
+        : 'contents'}>
       {/* Undo / Redo */}
       <ToolBtn
         onClick={() => editor.chain().focus().undo().run()}
@@ -372,14 +410,85 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         )}
       </div>
 
-      <ToolBtn
-        buttonRef={audioButtonRef}
-        disabled={isSourceMode || !editor}
-        onClick={() => onOpenAudioRecorder(audioButtonRef.current)}
-        title="Gravar áudio nesta nota"
-      >
-        <Mic className="w-4 h-4" />
-      </ToolBtn>
+      {/* Media and non-text assets stay grouped to keep the main toolbar concise. */}
+      <div className="relative">
+        <ToolBtn
+          active={openDropdown === 'media' || openDropdown === 'image'}
+          onClick={() => toggleMenu('media')}
+          title="Inserir mídia, áudio ou ícone"
+        >
+          <ImageIcon className="w-4 h-4" />
+          <ChevronDown className="w-3 h-3 ml-0.5 opacity-70" />
+        </ToolBtn>
+        {openDropdown === 'media' && (
+          <div className="absolute left-0 top-full mt-1.5 w-48 p-1.5 rounded-sm border border-surface-border bg-surface-bg shadow-xl z-50 space-y-1">
+            <SelectionButton
+              ref={audioButtonRef}
+              type="button"
+              disabled={isSourceMode}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onOpenAudioRecorder(audioButtonRef.current)
+                closeMenus()
+              }}
+              className="w-full flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs text-content-primary hover:bg-surface-secondary disabled:opacity-40"
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>Gravar áudio</span>
+            </SelectionButton>
+            <SelectionButton
+              type="button"
+              disabled={isSourceMode}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setOpenDropdown('image')}
+              className="w-full flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs text-content-primary hover:bg-surface-secondary disabled:opacity-40"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>Inserir imagem</span>
+            </SelectionButton>
+            <div className="flex items-center justify-between gap-2 px-2 pt-1 border-t border-surface-border">
+              <span className="text-xs text-content-primary">Inserir ícone</span>
+              <IconPicker
+                editor={editor}
+                isSourceMode={isSourceMode}
+                onInsertSource={onInsertIconSource}
+              />
+            </div>
+          </div>
+        )}
+        {openDropdown === 'image' && (
+          <form
+            onSubmit={handleInsertImage}
+            className="absolute left-0 top-full mt-1.5 w-72 p-2.5 rounded-sm border border-surface-border bg-surface-bg shadow-xl z-50 space-y-2"
+          >
+            <div className="text-xs font-semibold text-content-primary">Inserir Imagem (URL)</div>
+            <Input
+              type="text"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="https://... ou caminho da imagem"
+              autoFocus
+              className="w-full px-2.5 py-1.5 text-xs rounded-sm bg-surface-secondary border border-surface-border text-content-primary focus:outline-none focus:border-accent"
+            />
+            <div className="flex justify-end gap-1.5">
+              <SelectionButton
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={closeMenus}
+                className="px-2 py-1 text-xs rounded-sm text-content-secondary hover:bg-surface-secondary"
+              >
+                Cancelar
+              </SelectionButton>
+              <SelectionButton
+                type="submit"
+                className="px-2.5 py-1 text-xs font-medium rounded-sm bg-accent text-white hover:bg-accent-hover"
+              >
+                Inserir
+              </SelectionButton>
+            </div>
+          </form>
+        )}
+      </div>
 
       {/* Highlight / Marker Color Dropdown */}
       <div className="relative">
@@ -564,6 +673,26 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
       <div className="h-5 w-px bg-surface-border mx-1" />
 
+      {isCompactToolbar && !isVeryCompactToolbar && (
+        <div className="relative">
+          <ToolBtn
+            active={isMoreToolsOpen}
+            onClick={() => {
+              setOpenDropdown(null)
+              setIsMoreToolsOpen((open) => !open)
+            }}
+            title="Mais ferramentas"
+          >
+            <MoreHorizontal className="w-4 h-4" />
+            <ChevronDown className="w-3 h-3 ml-0.5 opacity-70" />
+          </ToolBtn>
+        </div>
+      )}
+      <div className={isCompactToolbar && !isVeryCompactToolbar
+        ? isMoreToolsOpen
+          ? 'absolute right-0 top-full mt-1.5 z-50 flex w-[min(620px,calc(100vw-1rem))] flex-wrap items-center gap-1 rounded-sm border border-surface-border bg-surface-bg p-2 shadow-xl'
+          : 'hidden'
+        : 'contents'}>
       {/* Obsidian WikiLink [[Nota]] Button */}
       <SelectionButton
         type="button"
@@ -576,12 +705,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         <FileSymlink className="w-3.5 h-3.5" />
         <span>[[Nota]]</span>
       </SelectionButton>
-
-      <IconPicker
-        editor={editor}
-        isSourceMode={isSourceMode}
-        onInsertSource={onInsertIconSource}
-      />
 
       {/* External Link */}
       <div className="relative">
@@ -628,50 +751,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                 className="px-2.5 py-1 text-xs font-medium rounded-sm bg-accent text-white hover:bg-accent-hover"
               >
                 Aplicar
-              </SelectionButton>
-            </div>
-          </form>
-        )}
-      </div>
-
-      {/* Insert Image */}
-      <div className="relative">
-        <ToolBtn
-          disabled={isSourceMode}
-          active={openDropdown === 'image'}
-          onClick={() => toggleMenu('image')}
-          title="Inserir Imagem"
-        >
-          <ImageIcon className="w-4 h-4" />
-        </ToolBtn>
-        {openDropdown === 'image' && (
-          <form
-            onSubmit={handleInsertImage}
-            className="absolute left-0 top-full mt-1.5 w-72 p-2.5 rounded-sm border border-surface-border bg-surface-bg shadow-xl z-50 space-y-2"
-          >
-            <div className="text-xs font-semibold text-content-primary">Inserir Imagem (URL)</div>
-            <Input
-              type="text"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://... ou caminho da imagem"
-              autoFocus
-              className="w-full px-2.5 py-1.5 text-xs rounded-sm bg-surface-secondary border border-surface-border text-content-primary focus:outline-none focus:border-accent"
-            />
-            <div className="flex justify-end gap-1.5">
-              <SelectionButton
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={closeMenus}
-                className="px-2 py-1 text-xs rounded-sm text-content-secondary hover:bg-surface-secondary"
-              >
-                Cancelar
-              </SelectionButton>
-              <SelectionButton
-                type="submit"
-                className="px-2.5 py-1 text-xs font-medium rounded-sm bg-accent text-white hover:bg-accent-hover"
-              >
-                Inserir
               </SelectionButton>
             </div>
           </form>
@@ -894,64 +973,97 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
       <div className="h-5 w-px bg-surface-border mx-1" />
 
-      {/* Lists: Bullet, Ordered, Task Checklist */}
-      <ToolBtn
-        disabled={isSourceMode}
-        active={editor.isActive('bulletList')}
-        onClick={() => editor.chain().focus().toggleBulletList().run()}
-        title="Lista com Marcadores"
-      >
-        <List className="w-4 h-4" />
-      </ToolBtn>
-      <ToolBtn
-        disabled={isSourceMode}
-        active={editor.isActive('orderedList')}
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
-        title="Lista Numerada"
-      >
-        <ListOrdered className="w-4 h-4" />
-      </ToolBtn>
-      <ToolBtn
-        disabled={isSourceMode}
-        active={editor.isActive('taskList')}
-        onClick={() => editor.chain().focus().toggleTaskList().run()}
-        title="Lista de Tarefas / Checklist (- [ ])"
-      >
-        <CheckSquare className="w-4 h-4" />
-      </ToolBtn>
+      {/* Related list tools are grouped together. */}
+      <div className="relative">
+        <ToolBtn
+          disabled={isSourceMode}
+          active={editor.isActive('bulletList') || editor.isActive('orderedList') || editor.isActive('taskList') || openDropdown === 'lists'}
+          onClick={() => toggleMenu('lists')}
+          title="Ferramentas de lista"
+        >
+          {editor.isActive('taskList') ? <CheckSquare className="w-4 h-4" /> : editor.isActive('orderedList') ? <ListOrdered className="w-4 h-4" /> : <List className="w-4 h-4" />}
+          <ChevronDown className="w-3 h-3 ml-0.5 opacity-70" />
+        </ToolBtn>
+        {openDropdown === 'lists' && (
+          <div className="absolute left-0 top-full mt-1.5 w-52 p-1.5 rounded-sm border border-surface-border bg-surface-bg shadow-xl z-50 space-y-0.5 text-xs">
+            <SelectionButton
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { editor.chain().focus().toggleBulletList().run(); closeMenus() }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-content-primary hover:bg-surface-secondary"
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>Lista com marcadores</span>
+            </SelectionButton>
+            <SelectionButton
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { editor.chain().focus().toggleOrderedList().run(); closeMenus() }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-content-primary hover:bg-surface-secondary"
+            >
+              <ListOrdered className="w-3.5 h-3.5" />
+              <span>Lista numerada</span>
+            </SelectionButton>
+            <SelectionButton
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { editor.chain().focus().toggleTaskList().run(); closeMenus() }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-content-primary hover:bg-surface-secondary"
+            >
+              <CheckSquare className="w-3.5 h-3.5" />
+              <span>Lista de tarefas</span>
+            </SelectionButton>
+          </div>
+        )}
+      </div>
 
       <div className="h-5 w-px bg-surface-border mx-1" />
 
-      {/* Clear Formatting & Code Block */}
-      <ToolBtn
-        disabled={isSourceMode}
-        onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}
-        title="Limpar Formatação (Tx)"
-      >
-        <RemoveFormatting className="w-4 h-4" />
-      </ToolBtn>
-      <ToolBtn
-        disabled={isSourceMode}
-        active={editor.isActive('codeBlock')}
-        onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-        title="Inserir Bloco de Código (Sintaxe Colorida)"
-      >
-        <Code2 className="w-4 h-4" />
-      </ToolBtn>
-      <ToolBtn
-        disabled={isSourceMode}
-        active={editor.isActive('codeBlock', { language: 'mermaid' })}
-        onClick={() => {
-          if (editor.isActive('codeBlock', { language: 'mermaid' })) {
-            editor.chain().focus().toggleCodeBlock().run()
-          } else {
-            editor.chain().focus().setCodeBlock({ language: 'mermaid' }).run()
-          }
-        }}
-        title="Inserir Diagrama Mermaid (Estilo Obsidian)"
-      >
-        <Workflow className="w-4 h-4 text-accent" />
-      </ToolBtn>
+      {/* Code blocks are grouped; clearing formatting is available in Typography. */}
+      <div className="relative">
+        <ToolBtn
+          disabled={isSourceMode}
+          active={editor.isActive('codeBlock') || openDropdown === 'codeBlocks'}
+          onClick={() => toggleMenu('codeBlocks')}
+          title="Blocos de código e diagramas"
+        >
+          {editor.isActive('codeBlock', { language: 'mermaid' })
+            ? <Workflow className="w-4 h-4 text-accent" />
+            : <Code2 className="w-4 h-4" />}
+          <ChevronDown className="w-3 h-3 ml-0.5 opacity-70" />
+        </ToolBtn>
+        {openDropdown === 'codeBlocks' && (
+          <div className="absolute left-0 top-full mt-1.5 w-56 p-1.5 rounded-sm border border-surface-border bg-surface-bg shadow-xl z-50 space-y-0.5 text-xs">
+            <SelectionButton
+              type="button"
+              disabled={isSourceMode}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { editor.chain().focus().toggleCodeBlock().run(); closeMenus() }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-content-primary hover:bg-surface-secondary disabled:opacity-40"
+            >
+              <Code2 className="w-3.5 h-3.5" />
+              <span>Bloco de código</span>
+            </SelectionButton>
+            <SelectionButton
+              type="button"
+              disabled={isSourceMode}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (editor.isActive('codeBlock', { language: 'mermaid' })) {
+                  editor.chain().focus().toggleCodeBlock().run()
+                } else {
+                  editor.chain().focus().setCodeBlock({ language: 'mermaid' }).run()
+                }
+                closeMenus()
+              }}
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-content-primary hover:bg-surface-secondary disabled:opacity-40"
+            >
+              <Workflow className="w-3.5 h-3.5 text-accent" />
+              <span>Diagrama Mermaid</span>
+            </SelectionButton>
+          </div>
+        )}
+      </div>
 
       {sideNoteControls}
 
@@ -995,6 +1107,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         >
           <HelpCircle className="w-4 h-4" />
         </SelectionButton>
+      </div>
+      </div>
       </div>
     </div>
   )
