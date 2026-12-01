@@ -115,7 +115,11 @@ function PdfPage({ pdf, number, zoom, initialSize, scrollArea }: {
   )
 }
 
-export default function PdfViewer({ vaultPath, file }: { vaultPath: string; file: VaultFileEntry }): JSX.Element {
+export default function PdfViewer({ vaultPath, file, hasRightSplitDivider = false }: {
+  vaultPath: string
+  file: VaultFileEntry
+  hasRightSplitDivider?: boolean
+}): JSX.Element {
   const scrollArea = useRef<HTMLDivElement>(null)
   const drag = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null)
   const zoomAnchor = useRef<{ x: number; y: number; viewportX: number; viewportY: number } | null>(null)
@@ -241,7 +245,7 @@ export default function PdfViewer({ vaultPath, file }: { vaultPath: string; file
 
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-surface-canvas" aria-label={`Visualizador de PDF: ${file.name}`}>
-      <div className="flex shrink-0 items-center justify-end gap-1 border-b border-surface-border bg-surface-bg px-2 py-1">
+      <div className={`flex shrink-0 items-center justify-end gap-1 border-b border-surface-border bg-surface-bg py-1 ${hasRightSplitDivider ? 'pl-2 pr-4' : 'px-2'}`}>
         <IconButton size="sm" tooltip="Diminuir zoom" icon={<Minus className="h-4 w-4" />} disabled={!document || zoom <= MIN_ZOOM} onClick={() => changeZoom(1 / ZOOM_STEP)} />
         <output className="min-w-12 text-center text-xs tabular-nums text-content-secondary" aria-label="Zoom" title="Use Ctrl + roda do mouse para ajustar o zoom">{document ? `${Math.round(zoom * 100)}%` : '—'}</output>
         <IconButton size="sm" tooltip="Aumentar zoom" icon={<Plus className="h-4 w-4" />} disabled={!document || zoom >= MAX_ZOOM} onClick={() => changeZoom(ZOOM_STEP)} />

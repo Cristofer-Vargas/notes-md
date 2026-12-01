@@ -54,6 +54,7 @@ interface EditorToolbarProps {
   onInsertIconSource: (shortcode: string) => void
   onOpenHelpModal: () => void
   onOpenAudioRecorder: (trigger: HTMLElement | null) => void
+  dividerSide?: 'left' | 'right'
   sideNoteControls: React.ReactNode
   baseFontSize: number
   onChangeBaseFontSize: (newSize: number) => void
@@ -128,6 +129,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onInsertIconSource,
   onOpenHelpModal,
   onOpenAudioRecorder,
+  dividerSide,
   sideNoteControls,
   baseFontSize,
   onChangeBaseFontSize
@@ -240,7 +242,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     <div
       ref={toolbarRef}
       data-editor-toolbar
-      className="relative z-30 bg-surface-bg border-b border-surface-border px-3 py-1.5 flex flex-wrap items-center gap-1 select-none"
+      className={`relative z-30 bg-surface-bg border-b border-surface-border px-3 py-1.5 flex flex-wrap items-center gap-1 select-none ${dividerSide === 'left' ? 'ml-2' : dividerSide === 'right' ? 'mr-2' : ''}`}
     >
       {isVeryCompactToolbar && (
         <ToolBtn

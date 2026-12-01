@@ -118,6 +118,8 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
 
   const activeNote = allNotes.find((n) => n.relativePath === pane.activeNotePath) || null
   const activePdf = pane.activeNotePath ? pdfFiles.get(pane.activeNotePath) : undefined
+  const hasRightSplitDivider = splitLayout === 'horizontal' && pane.id === 'pane-1'
+  const hasLeftSplitDivider = splitLayout === 'horizontal' && pane.id === 'pane-2'
 
   // Ensure drop zones and drag states are unconditionally cleaned up on any drag cancellation or completion
   useEffect(() => {
@@ -282,7 +284,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
         }}
         className={`h-11 bg-surface-secondary border-b border-surface-border px-2 flex items-center justify-between gap-1.5 shrink-0 select-none ${
           isActivePane && splitLayout !== 'single' ? 'border-b-accent/30' : ''
-        } ${hasLeftFloatingToggle ? 'pl-11' : ''} ${hasRightFloatingToggle ? 'pr-11' : ''}`}
+        } ${hasLeftFloatingToggle ? 'pl-11' : ''} ${hasRightFloatingToggle ? 'pr-11' : ''} ${hasRightSplitDivider ? 'pr-4' : ''} ${hasLeftSplitDivider ? 'pl-4' : ''}`}
       >
         {/* Left Side: Tabs in this pane */}
         <div
@@ -492,13 +494,19 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
             isZenMode={isZenMode}
             onToggleZenMode={onToggleZenMode}
             onOpenHelpModal={onOpenHelpModal}
+            toolbarDividerSide={hasLeftSplitDivider ? 'left' : hasRightSplitDivider ? 'right' : undefined}
             pomodoroControl={pomodoroControl}
             audioNavigationTarget={audioNavigationTarget}
             onAudioNavigationHandled={onAudioNavigationHandled}
           />
         ) : activePdf ? (
           <Suspense fallback={<p role="status" className="m-auto text-sm text-content-muted">Carregando PDF…</p>}>
-            <PdfViewer key={activePdf.fullPath} vaultPath={vaultPath} file={activePdf} />
+            <PdfViewer
+              key={activePdf.fullPath}
+              vaultPath={vaultPath}
+              file={activePdf}
+              hasRightSplitDivider={hasRightSplitDivider}
+            />
           </Suspense>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center select-none bg-surface-canvas/30 space-y-4">

@@ -97,6 +97,7 @@ interface MarkdownEditorProps {
   isZenMode: boolean
   onToggleZenMode: () => void
   onOpenHelpModal: () => void
+  toolbarDividerSide?: 'left' | 'right'
   pomodoroControl?: React.ReactNode
   audioNavigationTarget?: VaultAudioNavigationTarget | null
   onAudioNavigationHandled?: (requestId: number) => void
@@ -168,6 +169,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   isZenMode,
   onToggleZenMode,
   onOpenHelpModal,
+  toolbarDividerSide,
   pomodoroControl,
   audioNavigationTarget,
   onAudioNavigationHandled
@@ -1695,6 +1697,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         onOpenWikiLinkPicker={handleOpenWikiPickerFromToolbar}
         onInsertIconSource={insertIconShortcodeInSource}
         onOpenHelpModal={onOpenHelpModal}
+        dividerSide={toolbarDividerSide}
         sideNoteControls={
           <div className="flex items-center gap-1">
             {hasAttachedSideNotes && <IconButton

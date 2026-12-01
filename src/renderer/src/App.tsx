@@ -1414,11 +1414,9 @@ export function App(): React.ReactElement {
             {/* Left Resizer Drag Handle */}
             <div
               onMouseDown={handleStartLeftResize}
-              className="group relative w-1 hover:w-1.5 -ml-0.5 z-20 cursor-col-resize shrink-0 select-none hover:bg-accent/50 active:bg-accent transition-all duration-150 flex items-center justify-center"
+              className="relative w-1 -ml-0.5 z-20 cursor-col-resize shrink-0 select-none hover:bg-accent/50 active:bg-accent transition-colors duration-150"
               title="Arraste para redimensionar o painel esquerdo"
-            >
-              <div className="hidden group-hover:block absolute h-8 w-1 rounded-full bg-accent" />
-            </div>
+            />
           </>
         )}
 
@@ -1465,11 +1463,9 @@ export function App(): React.ReactElement {
             {/* Right Resizer Drag Handle */}
             <div
               onMouseDown={handleStartRightResize}
-              className="group relative w-1 hover:w-1.5 -mr-0.5 z-20 cursor-col-resize shrink-0 select-none hover:bg-accent/50 active:bg-accent transition-all duration-150 flex items-center justify-center"
+              className="relative w-1 -mr-0.5 z-20 cursor-col-resize shrink-0 select-none hover:bg-accent/50 active:bg-accent transition-colors duration-150"
               title="Arraste para redimensionar o painel direito"
-            >
-              <div className="hidden group-hover:block absolute h-8 w-1 rounded-full bg-accent" />
-            </div>
+            />
             <BacklinksSidebar
               width={rightSidebarWidth}
               vaultPath={vaultPath}

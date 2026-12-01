@@ -602,18 +602,12 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
               ? 'Arraste para ajustar largura • Duplo clique para 50%/50%'
               : 'Arraste para ajustar altura • Duplo clique para 50%/50%'
           }
-          className={`group relative z-30 shrink-0 select-none bg-surface-border hover:bg-accent active:bg-accent transition-colors flex items-center justify-center ${
+          className={`relative z-30 shrink-0 select-none bg-surface-border hover:bg-accent active:bg-accent transition-colors ${
             splitLayout === 'horizontal'
-              ? 'w-1.5 hover:w-2 -mx-0.5 cursor-col-resize h-full'
-              : 'h-1.5 hover:h-2 -my-0.5 cursor-row-resize w-full'
+              ? 'w-1.5 -mx-0.5 cursor-col-resize h-full'
+              : 'h-1.5 -my-0.5 cursor-row-resize w-full'
           }`}
-        >
-          <div
-            className={`rounded-full bg-accent opacity-0 group-hover:opacity-100 transition-opacity ${
-              splitLayout === 'horizontal' ? 'w-1 h-8' : 'h-1 w-8'
-            }`}
-          />
-        </div>
+        />
       )}
 
       {/* Pane 2 */}
