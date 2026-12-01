@@ -316,7 +316,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
                   y: e.clientY
                 })
               }}
-              title={`Pasta: ${entry.name} (F2 para renomear • Arraste para mover)`}
+              title={entry.name}
               className={`relative group flex items-center justify-between pr-1.5 h-7 rounded-md text-xs font-medium cursor-pointer transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${
                 isDragging ? 'opacity-40' : ''
               } ${
@@ -404,12 +404,6 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
           onOpenOtherFile?.(entry.relativePath, entry.name)
         }
       }
-
-      const fileTooltip = opensInTab
-        ? `${isMd ? 'Nota' : 'PDF'}: ${entry.name}\nClique esquerdo: abrir nesta guia • Botão do meio: abrir em nova guia • Arraste para mover`
-        : isImage
-          ? `Imagem: ${entry.name} (Clique para visualizar, arraste para mover)`
-          : `Arquivo ${(entry.extension || '').toUpperCase()}: ${entry.name} (Arraste para mover)`
 
       const parentFolder = entry.relativePath.includes('/')
         ? entry.relativePath.slice(0, entry.relativePath.lastIndexOf('/'))
@@ -513,7 +507,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
               y: e.clientY
             })
           }}
-          title={`${fileTooltip}\nF2: renomear`}
+          title={entry.name}
           className={`relative group flex items-center justify-between pr-1.5 h-7 rounded-md text-xs cursor-pointer transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${
             isDragging ? 'opacity-40' : ''
           } ${
