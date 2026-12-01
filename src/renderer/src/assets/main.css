@@ -78,21 +78,21 @@
 
 :root,
 [data-theme='light'] {
-  --bg-primary: #efefe7;
-  --bg-secondary: #e5e6db;
-  --bg-tertiary: #d9ddce;
-  --bg-canvas: #e5e6db;
-  --border-color: #c2c5b6;
-  --text-primary: #191b17;
-  --text-secondary: #505348;
-  --text-muted: #666b5b;
-  --page-shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.06), 0 1px 4px -1px rgba(15, 23, 42, 0.04);
+  --bg-primary: #fafafa;
+  --bg-secondary: #f4f4f5;
+  --bg-tertiary: #e4e4e7;
+  --bg-canvas: #f1f1f3;
+  --border-color: #d4d4d8;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --page-shadow: 0 4px 24px -4px rgba(24, 24, 27, 0.07), 0 1px 4px -1px rgba(24, 24, 27, 0.04);
   --code-bg: #1e293b;
   --code-header-bg: #0f172a;
   --code-border: #334155;
   --code-text: #f1f5f9;
   --note-italic-color: #4f46e5;
-  --highlight-auto-bg: #e0eab5;
+  --highlight-auto-bg: #fef3c7;
   --editor-font-weight: 300;
 }
 
