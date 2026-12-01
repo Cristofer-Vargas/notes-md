@@ -1720,7 +1720,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         }
         baseFontSize={settings.baseFontSize}
         onChangeBaseFontSize={(newSize) => onUpdateSettings({ baseFontSize: newSize })}
-        onOpenAudioRecorder={(trigger) => {
+        onOpenAudioRecorder={() => {
           const targetEditor = sideEditor ?? editor
           const insertionPosition = targetEditor?.state.selection.from ?? 0
           audioInsertTargetRef.current = targetEditor
@@ -1728,20 +1728,20 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
             ? { from: insertionPosition, to: targetEditor.state.selection.to }
             : null
           setAudioTitleSuggestion(getAudioTitleSuggestion(targetEditor, insertionPosition, activeNote?.name || 'Áudio'))
-          const triggerRect = trigger?.getBoundingClientRect()
-          const origin = triggerRect
-            ? { left: triggerRect.left, top: triggerRect.top, width: triggerRect.width, height: triggerRect.height }
-            : { left: window.innerWidth / 2, top: 24, width: 36, height: 36 }
-          let target = { x: origin.left + origin.width / 2, y: origin.top + origin.height / 2 }
+          let target = { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+          let progressWidth = 0
           try {
             if (targetEditor && !targetEditor.isDestroyed) {
               const cursor = targetEditor.view.coordsAtPos(targetEditor.state.selection.from)
               target = { x: cursor.left, y: (cursor.top + cursor.bottom) / 2 }
+              const editorBounds = targetEditor.view.dom.getBoundingClientRect()
+              const progressEnd = Math.min(editorBounds.right - 14, window.innerWidth - 8)
+              progressWidth = Math.max(0, progressEnd - target.x)
             }
           } catch {
-            // Keep the animation aimed at the toolbar if the cursor is not measurable.
+            // Keep the recorder available even when the editor cannot measure its current selection.
           }
-          setAudioMotionAnchor({ origin, target })
+          setAudioMotionAnchor({ target, progressWidth })
           setIsAudioRecorderOpen(true)
         }}
       />

@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AudioLines, Check, Circle, LoaderCircle, Mic, Pause, Play, Square, X } from 'lucide-react'
+import { AudioLines, Check, Circle, LoaderCircle, Mic, Pause, Play, RotateCcw, Square, X } from 'lucide-react'
 import { createMp3Encoder } from 'wasm-media-encoders'
 import { Button, IconButton, Input } from '../ui'
 import { useContextMenuPosition } from '../ui/useContextMenuPosition'
 import { AudioWaveform, createAudioWaveform, serializeAudioWaveform } from './AudioWaveform'
 
 export interface AudioRecorderMotionAnchor {
-  origin: { left: number; top: number; width: number; height: number }
   target: { x: number; y: number }
+  progressWidth: number
 }
 
 interface AudioRecorderDialogProps {
@@ -21,8 +21,8 @@ interface AudioRecorderDialogProps {
   onSaved: (relativePath: string, title: string, durationSeconds: number, waveform: string) => boolean
 }
 
-type RecorderStatus = 'idle' | 'requesting' | 'recording' | 'paused' | 'processing' | 'saving' | 'ready' | 'inserted'
-type FlightPhase = 'recording' | 'loading'
+type RecorderStatus = 'idle' | 'requesting' | 'recording' | 'paused' | 'processing' | 'saving' | 'ready' | 'inserted' | 'canceling'
+type NoteProgressPhase = 'recording' | 'recording-pulse' | 'loading' | 'preview' | 'canceling'
 
 function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60).toString().padStart(2, '0')
@@ -75,11 +75,15 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
   const meterFrameRef = useRef<number | null>(null)
   const meterActiveRef = useRef(false)
   const lastMeterUpdateRef = useRef(0)
-  const flightIdRef = useRef(0)
+  const noteProgressIdRef = useRef(0)
+  const noteProgressAnimationEnabledRef = useRef(true)
+  const afterCancelAnimationRef = useRef<(() => void) | null>(null)
+  const cancelDialogRef = useRef<() => void>(() => undefined)
   const captureRequestRef = useRef(0)
   const closeTimerRef = useRef<number | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
   const previewAudioRef = useRef<HTMLAudioElement | null>(null)
+  const noteProgressElementRef = useRef<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<RecorderStatus>('idle')
   const [elapsed, setElapsed] = useState(0)
   const [recordingDurationMs, setRecordingDurationMs] = useState(0)
@@ -94,7 +98,15 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
   const [audioLevel, setAudioLevel] = useState(0)
   const [waveform, setWaveform] = useState<number[]>(() => Array.from({ length: 42 }, () => 0.08))
   const [error, setError] = useState<string | null>(null)
-  const [flight, setFlight] = useState<{ id: number; phase: FlightPhase } | null>(null)
+  const [noteProgress, setNoteProgress] = useState<{
+    id: number
+    phase: NoteProgressPhase
+    headStartPercent?: number
+    headStartScale?: number
+    fillStartScale?: number
+    fillOrigin?: 'left center' | 'right center'
+    headStartOpacity?: number
+  } | null>(null)
   const panelAnchor = useMemo(() => motionAnchor ? { x: motionAnchor.target.x, y: motionAnchor.target.y + 16 } : null, [motionAnchor])
 
   useContextMenuPosition(panelRef, panelAnchor)
@@ -182,7 +194,7 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
     setPreviewReady(false)
     setPreviewPlaying(false)
     setWaveform(Array.from({ length: 42 }, () => 0.08))
-    setFlight(null)
+    setNoteProgress(null)
     setError(null)
   }
 
@@ -199,7 +211,7 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
     setPreviewPlaying(false)
     setWaveform(Array.from({ length: 42 }, () => 0.08))
     setError(null)
-    setFlight(null)
+    setNoteProgress(null)
     setTitle(suggestedTitle || noteName)
     return () => {
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current)
@@ -236,15 +248,14 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !['recording', 'paused', 'processing', 'saving', 'inserted'].includes(status)) {
+      if (event.key === 'Escape' && !['recording', 'paused', 'processing', 'saving', 'inserted', 'canceling'].includes(status)) {
         event.preventDefault()
-        reset()
-        onClose()
+        cancelDialogRef.current()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, status, onClose])
+  }, [open, status])
 
   const getElapsedDurationMs = (): number => {
     const activeStartedAt = activeSegmentStartedAtRef.current
@@ -266,7 +277,7 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
         await window.electronAPI.deleteVaultAudio(vaultPath, saved.relativePath).catch(() => false)
         throw new Error('Não foi possível localizar o editor para inserir o áudio.')
       }
-      setFlight(null)
+      setNoteProgress(null)
       setStatus('inserted')
       closeTimerRef.current = window.setTimeout(() => {
         closeTimerRef.current = null
@@ -279,11 +290,12 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
     }
   }
 
-  const startRecording = async (): Promise<void> => {
+  const startRecording = async (animateProgress = true): Promise<void> => {
+    noteProgressAnimationEnabledRef.current = animateProgress
     const requestId = ++captureRequestRef.current
     setError(null)
     setStatus('requesting')
-    setFlight({ id: ++flightIdRef.current, phase: 'recording' })
+    setNoteProgress(animateProgress ? { id: ++noteProgressIdRef.current, phase: 'recording' } : null)
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
         throw new Error('A gravação de áudio não está disponível neste dispositivo.')
@@ -368,7 +380,7 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
     const duration = getElapsedDurationMs()
     setElapsed(Math.ceil(duration / 1000))
     setStatus('processing')
-    setFlight({ id: ++flightIdRef.current, phase: 'loading' })
+    setNoteProgress(noteProgressAnimationEnabledRef.current ? { id: ++noteProgressIdRef.current, phase: 'loading' } : null)
     meterActiveRef.current = false
     if (meterFrameRef.current !== null) cancelAnimationFrame(meterFrameRef.current)
     meterFrameRef.current = null
@@ -396,21 +408,87 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
     setStatus('recording')
   }
 
+  const readNoteProgressPosition = (): Pick<NonNullable<typeof noteProgress>, 'headStartPercent' | 'headStartScale' | 'fillStartScale' | 'fillOrigin' | 'headStartOpacity'> | null => {
+    if (noteProgress?.phase === 'preview') {
+      return { headStartPercent: 100, headStartScale: 1, fillStartScale: 1, fillOrigin: 'right center', headStartOpacity: 0 }
+    }
+    const progressElement = noteProgressElementRef.current
+    const head = progressElement?.querySelector<HTMLElement>('.audio-note-progress-head')
+    const fill = progressElement?.querySelector<HTMLElement>('.audio-note-progress-fill')
+    const width = progressElement?.getBoundingClientRect().width ?? 0
+    if (!head || !fill || width <= 0) return null
+
+    const computedHeadLeft = getComputedStyle(head).left
+    const headLeft = Number.parseFloat(computedHeadLeft)
+    const headStartPercent = computedHeadLeft.endsWith('%')
+      ? headLeft
+      : (headLeft / width) * 100
+    const computedHeadTransform = getComputedStyle(head).transform
+    const headMatrix = /^matrix\(([-\d.]+)/.exec(computedHeadTransform)
+    const headStartScale = computedHeadTransform === 'none' ? 1 : Number(headMatrix?.[1] ?? 1)
+    const computedFillTransform = getComputedStyle(fill).transform
+    const fillMatrix = /^matrix\(([-\d.]+)/.exec(computedFillTransform)
+    const fillStartScale = computedFillTransform === 'none' ? 1 : Number(fillMatrix?.[1] ?? 1)
+
+    return {
+      headStartPercent: Math.min(100, Math.max(0, headStartPercent)),
+      headStartScale: Math.min(1, Math.max(0, headStartScale)),
+      fillStartScale: Math.min(1, Math.max(0, fillStartScale)),
+      fillOrigin: noteProgress?.phase === 'recording' ? 'left center' : 'right center',
+      headStartOpacity: Number(getComputedStyle(head).opacity)
+    }
+  }
+
+  const cancelWithReturnAnimation = (afterAnimation: () => void): void => {
+    const currentProgress = readNoteProgressPosition()
+    previewAudioRef.current?.pause()
+    if (!motionAnchor || motionAnchor.progressWidth < 28) {
+      reset()
+      afterAnimation()
+      return
+    }
+    reset()
+    setStatus('canceling')
+    noteProgressAnimationEnabledRef.current = false
+    afterCancelAnimationRef.current = afterAnimation
+    setNoteProgress({ id: ++noteProgressIdRef.current, phase: 'canceling', ...currentProgress })
+  }
+
   const discardRecording = (): void => {
+    cancelWithReturnAnimation(onClose)
+  }
+
+  const closeAndDiscard = (): void => {
+    if (status === 'ready') {
+      cancelWithReturnAnimation(onClose)
+      return
+    }
     reset()
     onClose()
   }
 
-  const closeAndDiscard = (): void => {
-    reset()
-    onClose()
-  }
+  cancelDialogRef.current = closeAndDiscard
 
   const togglePreviewPlayback = (): void => {
     const audio = previewAudioRef.current
     if (!audio || !previewReady) return
     if (audio.paused) void audio.play().catch(() => setError('Não foi possível reproduzir a prévia do áudio.'))
     else audio.pause()
+  }
+
+  const restartPreviewPlayback = (): void => {
+    const audio = previewAudioRef.current
+    if (!audio || !previewReady || status !== 'ready') return
+    audio.currentTime = 0
+    setPreviewCurrentTime(0)
+    void audio.play().catch(() => setError('Não foi possível reproduzir a prévia do áudio.'))
+  }
+
+  const restartRecording = (): void => {
+    if (status !== 'ready') return
+    previewAudioRef.current?.pause()
+    reset()
+    void startRecording(true)
   }
 
   const seekPreview = (nextTime: number): void => {
@@ -421,37 +499,59 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
     setPreviewCurrentTime(audio.currentTime)
   }
 
-  const isBusy = status === 'recording' || status === 'paused' || status === 'processing' || status === 'saving'
+  const isBusy = status === 'recording' || status === 'paused' || status === 'processing' || status === 'saving' || status === 'canceling'
   const motionStyle = motionAnchor ? {
-    left: motionAnchor.origin.left + motionAnchor.origin.width / 2 - 90,
-    top: motionAnchor.origin.top + motionAnchor.origin.height / 2 - 22,
-    '--flight-x': `${motionAnchor.target.x - (motionAnchor.origin.left + motionAnchor.origin.width / 2)}px`,
-    '--flight-y': `${motionAnchor.target.y - (motionAnchor.origin.top + motionAnchor.origin.height / 2)}px`
+    left: motionAnchor.target.x,
+    top: motionAnchor.target.y + 10,
+    width: motionAnchor.progressWidth,
+    '--audio-progress-head-start': `${noteProgress?.headStartPercent ?? 100}%`,
+    '--audio-progress-head-scale': noteProgress?.headStartScale ?? 0.7,
+    '--audio-progress-fill-start': noteProgress?.fillStartScale ?? 1,
+    '--audio-progress-head-opacity': noteProgress?.headStartOpacity ?? 0,
+    '--audio-progress-fill-origin': noteProgress?.phase === 'canceling' ? noteProgress.fillOrigin ?? 'right center' : 'right center'
   } as React.CSSProperties : undefined
 
   if (!open) return null
   return createPortal(
     <>
-      {flight && motionAnchor && <>
-        <div className="audio-insertion-target" style={{ left: motionAnchor.target.x - 12, top: motionAnchor.target.y - 12 }} aria-hidden="true" />
+      {noteProgress && motionAnchor && (
         <div
-          key={flight.id}
-          className={`audio-recorder-flight ${flight.phase === 'loading' ? 'audio-recorder-flight-loading' : ''}`}
+          ref={noteProgressElementRef}
+          key={noteProgress.id}
+          className={`audio-note-progress audio-note-progress-${noteProgress.phase}`}
           style={motionStyle}
-          onAnimationEnd={() => setFlight((current) => current?.id === flight.id ? null : current)}
           aria-hidden="true"
         >
-          <span className="audio-recorder-flight-icon">{flight.phase === 'loading' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <AudioLines className="h-4 w-4" />}</span>
-          <span className="audio-recorder-flight-label">{flight.phase === 'loading' ? 'Inserindo áudio' : 'Áudio da nota'}</span>
+          <span className="audio-note-progress-track"><span className="audio-note-progress-fill" /></span>
+          <span
+            className="audio-note-progress-head"
+            onAnimationEnd={() => {
+              if (noteProgress.phase === 'recording' || noteProgress.phase === 'loading') {
+                const nextPhase = noteProgress.phase === 'recording' ? 'recording-pulse' : 'preview'
+                setNoteProgress((current) => current?.id === noteProgress.id ? { ...current, phase: nextPhase } : current)
+                return
+              }
+              if (noteProgress.phase === 'canceling') {
+                const afterAnimation = afterCancelAnimationRef.current
+                afterCancelAnimationRef.current = null
+                afterAnimation?.()
+              }
+              if (noteProgress.phase !== 'recording-pulse' && noteProgress.phase !== 'preview') {
+                setNoteProgress((current) => current?.id === noteProgress.id ? null : current)
+              }
+            }}
+          >
+            {noteProgress.phase === 'loading' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : noteProgress.phase === 'canceling' ? <X className="h-4 w-4" /> : <AudioLines className="h-4 w-4" />}
+          </span>
         </div>
-      </>}
+      )}
 
       <div
         ref={panelRef}
         role="dialog"
         aria-labelledby="audio-recorder-title"
         style={{ top: 8, left: 8, width: Math.max(280, Math.min(380, window.innerWidth - 16)) }}
-        className={`audio-recorder-dialog fixed z-[120] max-h-[calc(100vh-1rem)] overflow-y-auto border border-surface-border bg-surface-bg shadow-2xl ${status === 'processing' || status === 'saving' ? 'audio-recorder-dialog-processing' : ''}`}
+        className={`audio-recorder-dialog fixed z-[120] max-h-[calc(100vh-1rem)] overflow-y-auto border border-surface-border bg-surface-bg shadow-2xl ${status === 'processing' || status === 'saving' ? 'audio-recorder-dialog-processing' : ''} ${status === 'canceling' ? 'audio-recorder-dialog-canceling' : ''}`}
       >
           <header className="flex items-center justify-between border-b border-surface-border px-4 py-3">
             <div className="flex items-center gap-2.5">
@@ -478,7 +578,7 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
                 <div className="text-center">
                   <div className={`font-mono text-3xl tabular-nums ${status === 'recording' ? 'text-accent' : 'text-content-primary'}`}>{formatDuration(elapsed)}</div>
                   <div className="mt-1 min-h-4 text-xs text-content-muted" role="status" aria-live="polite">
-                    {status === 'requesting' ? 'Aguardando acesso ao microfone…' : status === 'recording' ? 'Gravando · voz detectada' : status === 'paused' ? 'Gravação pausada' : status === 'processing' ? 'Preparando a prévia…' : status === 'saving' ? 'Salvando e inserindo…' : status === 'ready' ? 'Ouça a prévia ou insira na nota' : status === 'inserted' ? 'Áudio adicionado à nota' : 'Grave um áudio para esta nota'}
+                    {status === 'requesting' ? 'Aguardando acesso ao microfone…' : status === 'recording' ? 'Gravando · voz detectada' : status === 'paused' ? 'Gravação pausada' : status === 'processing' ? 'Preparando a prévia…' : status === 'saving' ? 'Salvando e inserindo…' : status === 'ready' ? 'Ouça a prévia ou insira na nota' : status === 'inserted' ? 'Áudio adicionado à nota' : status === 'canceling' ? 'Cancelando áudio…' : 'Grave um áudio para esta nota'}
                   </div>
                 </div>
               </div>
@@ -522,6 +622,14 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
                     icon={previewPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                     onClick={togglePreviewPlayback}
                   />
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    tooltip="Reiniciar prévia"
+                    disabled={!previewReady || status !== 'ready'}
+                    icon={<RotateCcw className="h-4 w-4" />}
+                    onClick={restartPreviewPlayback}
+                  />
                   <AudioWaveform
                     peaks={recordingWaveform}
                     currentTime={previewCurrentTime}
@@ -558,6 +666,7 @@ export const AudioRecorderDialog: React.FC<AudioRecorderDialogProps> = ({ open, 
                 {status === 'processing' && <Button size="xs" variant="primary" disabled isLoading>Preparando prévia</Button>}
                 {status === 'saving' && <Button size="xs" variant="primary" disabled leftIcon={<LoaderCircle className="h-3.5 w-3.5 animate-spin" />}>Inserindo</Button>}
                 {status === 'ready' && <>
+                  <Button size="xs" variant="secondary" leftIcon={<RotateCcw className="h-3.5 w-3.5" />} onClick={restartRecording}>Regravar</Button>
                   <Button size="xs" variant="ghost" onClick={closeAndDiscard}>Cancelar áudio</Button>
                   {recording && <Button size="xs" variant="primary" leftIcon={<Check className="h-3.5 w-3.5" />} onClick={() => void saveMp3(recording, recordingDurationMs)}>Inserir na nota</Button>}
                 </>}
