@@ -1,6 +1,7 @@
-import React, { useRef, useState, useEffect } from 'react'
+import React, { Suspense, lazy, useRef, useState, useEffect } from 'react'
 import {
   FileText,
+  FileType2,
   X,
   Plus,
   Columns2,
@@ -20,10 +21,12 @@ import type {
   OpenTab,
   SplitLayoutMode
 } from '../../types/app'
-import type { VaultNoteData } from '../../../../preload/index.d'
+import type { VaultFileEntry, VaultNoteData } from '../../../../preload/index.d'
 import { MarkdownEditor } from './MarkdownEditor'
 import appLogo from '../../assets/logo.png'
 import type { VaultAudioNavigationTarget } from '../../services/vaultAudioReferences'
+
+const PdfViewer = lazy(() => import('./PdfViewer'))
 
 export interface DraggedTabInfo {
   paneId: 'pane-1' | 'pane-2'
@@ -40,6 +43,7 @@ interface EditorPaneViewProps {
   isActivePane: boolean
   splitLayout: SplitLayoutMode
   allNotes: VaultNoteData[]
+  pdfFiles: ReadonlyMap<string, VaultFileEntry>
   vaultIndex: Record<string, IndexedNoteMeta>
   settings: AppSettings
   isZenMode: boolean
@@ -78,6 +82,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   isActivePane,
   splitLayout,
   allNotes,
+  pdfFiles,
   vaultIndex,
   settings,
   isZenMode,
@@ -112,6 +117,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   const [dragOverTabPath, setDragOverTabPath] = useState<string | null>(null)
 
   const activeNote = allNotes.find((n) => n.relativePath === pane.activeNotePath) || null
+  const activePdf = pane.activeNotePath ? pdfFiles.get(pane.activeNotePath) : undefined
 
   // Ensure drop zones and drag states are unconditionally cleaned up on any drag cancellation or completion
   useEffect(() => {
@@ -291,6 +297,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
         >
           {pane.tabs.map((tab, idx) => {
             const isTabActive = tab.relativePath === pane.activeNotePath
+            const TabIcon = pdfFiles.has(tab.relativePath) ? FileType2 : FileText
             const isDragging = draggedTabInfo?.relativePath === tab.relativePath
             const isDragOverThis = dragOverTabPath === tab.relativePath
 
@@ -368,7 +375,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
                       : 'bg-transparent text-content-secondary hover:bg-surface-tertiary/70 hover:text-content-primary'
                 }`}
               >
-                <FileText
+                <TabIcon
                   className={`w-3.5 h-3.5 shrink-0 ${
                     isTabActive ? 'text-accent' : 'text-content-muted'
                   }`}
@@ -489,6 +496,10 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
             audioNavigationTarget={audioNavigationTarget}
             onAudioNavigationHandled={onAudioNavigationHandled}
           />
+        ) : activePdf ? (
+          <Suspense fallback={<p role="status" className="m-auto text-sm text-content-muted">Carregando PDF…</p>}>
+            <PdfViewer key={activePdf.fullPath} vaultPath={vaultPath} file={activePdf} />
+          </Suspense>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center select-none bg-surface-canvas/30 space-y-4">
             <div className="w-16 h-16 rounded-sm bg-surface-secondary/70 border border-surface-border flex items-center justify-center shadow-xs p-3">

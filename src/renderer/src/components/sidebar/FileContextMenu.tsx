@@ -178,8 +178,8 @@ export const FileContextMenu: React.FC<FileContextMenuProps> = ({
         </div>
       </div>
 
-      {/* Note-specific actions */}
-      {target.type === 'note' && entry && (
+      {/* Files that open in an editor tab */}
+      {entry && (target.type === 'note' || entry.extension === 'pdf') && (
         <>
           <SelectionButton
             role="menuitem"
@@ -199,7 +199,7 @@ export const FileContextMenu: React.FC<FileContextMenuProps> = ({
             <ExternalLink className="w-3.5 h-3.5 text-accent shrink-0" />
             <span>Abrir em Nova Guia</span>
           </SelectionButton>
-          {onDuplicateNote && (
+          {target.type === 'note' && onDuplicateNote && (
             <SelectionButton
             role="menuitem"
               type="button"

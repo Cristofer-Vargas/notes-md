@@ -10,6 +10,7 @@ import {
   moveVaultEntry,
   deleteVaultEntry,
   readVaultImageBase64,
+  readVaultPdf,
   VaultWatcher,
   computeVaultSignature
 } from '../vaultService'
@@ -17,6 +18,24 @@ import type { VaultSnapshot } from '../../preload/index.d'
 
 describe('vaultService — Operações de Sistema de Arquivos e Watcher em Tempo Real', () => {
   const defaultVaultDir = path.join(process.cwd(), 'Vault-Notas')
+
+  it('lê PDFs do cofre sem aceitar outros formatos ou arquivos fora dele', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'notes-md-pdf-'))
+    const vaultDir = path.join(directory, 'vault')
+    const content = Buffer.from('%PDF-1.7\n')
+    try {
+      await fs.mkdir(vaultDir)
+      await fs.writeFile(path.join(vaultDir, 'Material de estudo.PDF'), content)
+      const outsideFile = path.join(directory, 'externo.pdf')
+      await fs.writeFile(outsideFile, content)
+      await expect(readVaultPdf(vaultDir, 'Material de estudo.PDF')).resolves.toEqual(content)
+      await expect(readVaultPdf(vaultDir, '../externo.pdf')).rejects.toThrow()
+      await expect(readVaultPdf(vaultDir, outsideFile)).rejects.toThrow()
+      await expect(readVaultPdf(vaultDir, 'nota.md')).rejects.toThrow()
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true })
+    }
+  })
 
   it('cria notas vazias com nomes únicos, inclusive em criações simultâneas', async () => {
     const vaultDir = await fs.mkdtemp(path.join(os.tmpdir(), 'notes-md-create-'))

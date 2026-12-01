@@ -6,7 +6,7 @@ import type {
   OpenTab,
   SplitLayoutMode
 } from '../../types/app'
-import type { VaultNoteData } from '../../../../preload/index.d'
+import type { VaultFileEntry, VaultNoteData } from '../../../../preload/index.d'
 import type { VaultAudioNavigationTarget } from '../../services/vaultAudioReferences'
 import {
   EditorPaneView,
@@ -30,6 +30,7 @@ interface EditorWorkspaceProps {
   activePaneId: 'pane-1' | 'pane-2'
   onSetActivePaneId: (paneId: 'pane-1' | 'pane-2') => void
   allNotes: VaultNoteData[]
+  pdfFiles: ReadonlyMap<string, VaultFileEntry>
   vaultIndex: Record<string, IndexedNoteMeta>
   settings: AppSettings
   isZenMode: boolean
@@ -66,6 +67,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   activePaneId,
   onSetActivePaneId,
   allNotes,
+  pdfFiles,
   vaultIndex,
   settings,
   isZenMode,
@@ -308,15 +310,9 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   const handleDropNote = useCallback(
     (targetPaneId: 'pane-1' | 'pane-2', notePath: string, dropZone: DropZoneDirection): void => {
       // Extract title
-      const foundNote = allNotes.find((n) => n.relativePath === notePath)
-      const title =
-        foundNote?.name ||
-        notePath
-          .replace(/\.md$/, '')
-          .split('/')
-          .pop() ||
-        'Nota'
-      const newTab: OpenTab = { relativePath: notePath, title }
+      const target = pdfFiles.get(notePath) ?? allNotes.find((note) => note.relativePath === notePath)
+      if (!target) return
+      const newTab: OpenTab = { relativePath: notePath, title: target.name }
 
       const sourcePaneId = draggedTabInfo?.paneId
 
@@ -535,7 +531,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
 
       setDraggedTabInfo(null)
     },
-    [allNotes, draggedTabInfo, onSetActivePaneId, onUpdatePane1, onUpdatePane2, onUpdateSplitLayout, pane1.tabs, pane2.tabs, splitLayout]
+    [allNotes, pdfFiles, draggedTabInfo, onSetActivePaneId, onUpdatePane1, onUpdatePane2, onUpdateSplitLayout, pane1.tabs, pane2.tabs, splitLayout]
   )
 
   const isSplitActive = splitLayout !== 'single'
@@ -564,6 +560,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           isActivePane={activePaneId === 'pane-1'}
           splitLayout={splitLayout}
           allNotes={allNotes}
+          pdfFiles={pdfFiles}
           vaultIndex={vaultIndex}
           settings={settings}
           isZenMode={isZenMode}
@@ -635,6 +632,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             isActivePane={activePaneId === 'pane-2'}
             splitLayout={splitLayout}
             allNotes={allNotes}
+            pdfFiles={pdfFiles}
             vaultIndex={vaultIndex}
             settings={settings}
             isZenMode={isZenMode}

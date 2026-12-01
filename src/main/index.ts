@@ -13,6 +13,7 @@ import {
   moveVaultEntry,
   deleteVaultEntry,
   readVaultImageBase64,
+  readVaultPdf,
   saveVaultAudio,
   readVaultAudioBase64,
   resolveVaultAudioPath,
@@ -525,6 +526,13 @@ app.whenReady().then(() => {
       return readVaultImageBase64(vaultPath, relativePath)
     }
   )
+
+  ipcMain.handle('vault:read-pdf', (event, vaultPath: string, relativePath: string) => {
+    if (event.sender !== primaryWindow?.webContents || !vaultWatcher?.isWatching(vaultPath)) {
+      throw new Error('PDF indisponível no cofre atual.')
+    }
+    return readVaultPdf(vaultPath, relativePath)
+  })
 
   ipcMain.handle('vault:save-audio', async (_event, vaultPath: string, audioBytes: Uint8Array, contentType: string) =>
     saveVaultAudio(vaultPath, audioBytes, contentType)

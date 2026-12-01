@@ -268,6 +268,7 @@ export function computeVaultSignature(snapshot: VaultSnapshot): string {
   function walk(items: VaultFileEntry[]): void {
     for (const item of items) {
       treeParts.push(`${item.isDirectory ? 'D' : 'F'}:${item.relativePath}`)
+      if (item.extension === 'pdf') treeParts.push(String(item.updatedAt))
       if (item.children) walk(item.children)
     }
   }
@@ -287,6 +288,10 @@ export class VaultWatcher {
   private lastSignature = ''
   private isScanning = false
   private onChangedCallback: (snapshot: VaultSnapshot) => void
+
+  isWatching(vaultPath: string): boolean {
+    return this.currentVaultPath === vaultPath
+  }
 
   constructor(onChangedCallback: (snapshot: VaultSnapshot) => void) {
     this.onChangedCallback = onChangedCallback
@@ -552,6 +557,26 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
   webp: 'image/webp',
   bmp: 'image/bmp',
   ico: 'image/x-icon'
+}
+
+export async function readVaultPdf(vaultPath: string, relativePath: string): Promise<Uint8Array> {
+  if (!relativePath || path.isAbsolute(relativePath) || path.extname(relativePath).toLowerCase() !== '.pdf') {
+    throw new Error('Caminho de PDF inválido.')
+  }
+
+  const root = await fs.realpath(vaultPath)
+  const isInsideVault = (filePath: string): boolean => {
+    const relative = path.relative(root, filePath)
+    return Boolean(relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+  }
+  const requestedPath = path.resolve(root, relativePath)
+  if (!isInsideVault(requestedPath)) throw new Error('Caminho de PDF inválido.')
+
+  const filePath = await fs.realpath(requestedPath)
+  if (!isInsideVault(filePath) || !(await fs.stat(filePath)).isFile()) {
+    throw new Error('PDF indisponível no cofre.')
+  }
+  return fs.readFile(filePath)
 }
 
 export async function readVaultImageBase64(

@@ -43,6 +43,7 @@ import {
 } from './services/settingsManager'
 import { loadVaultSession, pruneLegacyHeadingFoldStates, saveVaultSession } from './services/vaultSession'
 import type { VaultAudioNavigationTarget, VaultAudioReference } from './services/vaultAudioReferences'
+import { indexVaultPdfs } from './services/vaultPdfs'
 
 const LAST_VAULT_STORAGE_KEY = 'notes-md:last-vault'
 const RECENT_VAULTS_KEY = 'notes-md:recent-vaults:v1'
@@ -57,6 +58,9 @@ export function App(): React.ReactElement {
   }, [vaultPath])
   const [vaultName, setVaultName] = useState<string>('Vault-Notas')
   const [tree, setTree] = useState<VaultFileEntry[]>([])
+  const pdfFiles = useMemo(() => indexVaultPdfs(tree), [tree])
+  const pdfFilesRef = useRef(pdfFiles)
+  pdfFilesRef.current = pdfFiles
   const [notes, setNotes] = useState<VaultNoteData[]>([])
   const [recentVaults, setRecentVaults] = useState<RecentVault[]>(() => {
     try {
@@ -471,13 +475,7 @@ export function App(): React.ReactElement {
       // ignore
     }
 
-    if (snapshot.notes.length === 0) {
-      setPane1({ id: 'pane-1', tabs: [], activeNotePath: null })
-      setPane2({ id: 'pane-2', tabs: [], activeNotePath: null })
-      setSplitLayout('single')
-      return
-    }
-
+    const snapshotPdfs = indexVaultPdfs(snapshot.tree)
     const welcome =
       (preferredNotePath && snapshot.notes.find((n) => n.relativePath === preferredNotePath)) ||
       snapshot.notes.find((n) => n.name.toLowerCase().includes('bem-vindo')) ||
@@ -495,7 +493,7 @@ export function App(): React.ReactElement {
         const restorePaneTabs = (paths: string[] | undefined): OpenTab[] => {
           const restored: OpenTab[] = []
           for (const relPath of paths || []) {
-            const found = snapshot.notes.find((n) => n.relativePath === relPath)
+            const found = snapshotPdfs.get(relPath) ?? snapshot.notes.find((n) => n.relativePath === relPath)
             if (found && !restored.some((tab) => tab.relativePath === found.relativePath)) {
               restored.push({ relativePath: found.relativePath, title: found.name })
             }
@@ -511,7 +509,7 @@ export function App(): React.ReactElement {
         if (restoredTabs.length > 0 || restoredPane2Tabs.length > 0) {
           const restoredPane1: OpenTab[] = restoredTabs.length > 0
             ? restoredTabs
-            : [{ relativePath: welcome.relativePath, title: welcome.name }]
+            : welcome ? [{ relativePath: welcome.relativePath, title: welcome.name }] : restoredPane2Tabs
           const pane1ActivePath = savedSession.panes?.pane1?.activeNotePath ?? savedSession.activeNotePath
           const pane1HasSavedActive = pane1ActivePath && restoredPane1.some((tab) => tab.relativePath === pane1ActivePath)
           const targetPane1Active = pane1HasSavedActive ? pane1ActivePath : restoredPane1[0].relativePath
@@ -523,7 +521,8 @@ export function App(): React.ReactElement {
           const savedLayout = savedSession.splitLayout === 'horizontal' || savedSession.splitLayout === 'vertical'
             ? savedSession.splitLayout
             : 'single'
-          const shouldRestoreSplit = savedLayout !== 'single' && restoredPane2Tabs.length > 0
+          const shouldRestoreSplit = savedLayout !== 'single' && restoredPane2Tabs.length > 0 &&
+            (restoredTabs.length > 0 || Boolean(welcome))
           const savedRatio = typeof savedSession.splitRatio === 'number' && Number.isFinite(savedSession.splitRatio)
             ? savedSession.splitRatio
             : 0.5
@@ -546,11 +545,20 @@ export function App(): React.ReactElement {
       } else {
         setExpandedFolders({ Projetos: true })
       }
+      setPane1({
+        id: 'pane-1',
+        tabs: welcome ? [{ relativePath: welcome.relativePath, title: welcome.name }] : [],
+        activeNotePath: welcome?.relativePath ?? null
+      })
+      setPane2({ id: 'pane-2', tabs: [], activeNotePath: null })
+      setSplitLayout('single')
+      setActivePaneId('pane-1')
+      return
     }
 
     // Map any externally renamed/moved note to its new path by matching content or basename
-    const remapPathIfRenamedExternally = (oldRelPath: string): VaultNoteData | undefined => {
-      const stillThere = snapshot.notes.find((n) => n.relativePath === oldRelPath)
+    const remapPathIfRenamedExternally = (oldRelPath: string): VaultNoteData | VaultFileEntry | undefined => {
+      const stillThere = snapshotPdfs.get(oldRelPath) ?? snapshot.notes.find((n) => n.relativePath === oldRelPath)
       if (stillThere) return stillThere
 
       const oldNoteObj = previousNotes.find((n) => n.relativePath === oldRelPath)
@@ -663,7 +671,11 @@ export function App(): React.ReactElement {
           (n, i) => n.relativePath === snapshot.notes[i]?.relativePath
         )
         if (samePaths) {
-          return
+          const currentPdfs = pdfFilesRef.current
+          const nextPdfs = indexVaultPdfs(snapshot.tree)
+          const samePdfs = currentPdfs.size === nextPdfs.size &&
+            [...nextPdfs.values()].every((pdf) => currentPdfs.get(pdf.relativePath)?.updatedAt === pdf.updatedAt)
+          if (samePdfs) return
         }
       }
       applyVaultSnapshot(snapshot)
@@ -729,7 +741,7 @@ export function App(): React.ReactElement {
   const navigateToNote = useCallback(
     (relativePath: string, openInNewTab = false, targetPaneId = activePaneId) => {
       const normTargetRel = relativePath.replace(/\\/g, '/').toLowerCase()
-      const target = notes.find(
+      const target = pdfFiles.get(relativePath) ?? notes.find(
         (n) => n.relativePath.replace(/\\/g, '/').toLowerCase() === normTargetRel
       )
       if (!target) return
@@ -765,7 +777,7 @@ export function App(): React.ReactElement {
         }
       })
     },
-    [notes, activePaneId]
+    [notes, pdfFiles, activePaneId]
   )
 
   const handleNavigateToAudio = useCallback((audio: VaultAudioReference) => {
@@ -1425,6 +1437,7 @@ export function App(): React.ReactElement {
           activePaneId={activePaneId}
           onSetActivePaneId={setActivePaneId}
           allNotes={notes}
+          pdfFiles={pdfFiles}
           vaultIndex={vaultIndex}
           settings={settings}
           isZenMode={isZenMode}

@@ -86,6 +86,7 @@ export interface ElectronAPI {
     vaultPath: string,
     relativePath: string
   ) => Promise<{ dataUrl: string; size: number } | null>
+  readVaultPdf: (vaultPath: string, relativePath: string) => Promise<Uint8Array>
   saveVaultAudio: (vaultPath: string, audioBytes: Uint8Array, contentType: string) => Promise<{ relativePath: string; size: number }>
   readVaultAudioBase64: (vaultPath: string, relativePath: string) => Promise<{ dataUrl: string; size: number } | null>
   deleteVaultAudio: (vaultPath: string, relativePath: string) => Promise<boolean>

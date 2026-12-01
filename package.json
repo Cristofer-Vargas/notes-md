@@ -60,6 +60,7 @@
     "lowlight": "^3.3.0",
     "lucide-react": "^0.468.0",
     "mermaid": "^12.3.0",
+    "pdfjs-dist": "5.7.284",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-icons": "^5.7.0",

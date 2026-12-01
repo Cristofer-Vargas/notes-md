@@ -391,11 +391,12 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
       const isActive = activeNotePath === entry.relativePath
       const ext = (entry.extension || '').toLowerCase()
       const isMd = ext === 'md' || entry.name.endsWith('.md')
+      const opensInTab = isMd || ext === 'pdf'
       const isImage = IMAGE_EXTENSIONS.has(ext)
       const IconComponent = getFileIcon(entry.extension)
 
       const handleFileClick = (openInNewTab = false): void => {
-        if (isMd) {
+        if (opensInTab) {
           onSelectNote(entry.relativePath, openInNewTab)
         } else if (isImage) {
           onOpenImage?.(entry.relativePath, entry.name)
@@ -404,8 +405,8 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
         }
       }
 
-      const fileTooltip = isMd
-        ? `Nota: ${entry.name}\nClique esquerdo: abrir nesta guia • Botão do meio: abrir em nova guia • Arraste para mover`
+      const fileTooltip = opensInTab
+        ? `${isMd ? 'Nota' : 'PDF'}: ${entry.name}\nClique esquerdo: abrir nesta guia • Botão do meio: abrir em nova guia • Arraste para mover`
         : isImage
           ? `Imagem: ${entry.name} (Clique para visualizar, arraste para mover)`
           : `Arquivo ${(entry.extension || '').toUpperCase()}: ${entry.name} (Arraste para mover)`
@@ -481,7 +482,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
             }
           }}
           onAuxClick={(e) => {
-            if (e.button === 1 && isMd) {
+            if (e.button === 1 && opensInTab) {
               e.preventDefault()
               e.stopPropagation()
               handleFileClick(true)
