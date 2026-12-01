@@ -1328,12 +1328,14 @@ export function App(): React.ReactElement {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown)
   }, [handleCreateNote, updateSettings, handleOpenSettings])
 
+  const floatingSidebarToggleTop = window.electronAPI.platform === 'win32' ? 'top-10' : 'top-1'
+
   return (
     <div className="h-screen w-screen flex flex-col bg-surface-bg text-content-primary overflow-hidden relative">
       {window.electronAPI.platform === 'win32' && <WindowTitleBar />}
       {/* Floating Toggle Left Sidebar Button (when sidebar is closed) */}
       {!settings.showLeftSidebar && !isZenMode && (
-        <div className="absolute top-1 left-1.5 z-30 pointer-events-auto">
+        <div className={`absolute ${floatingSidebarToggleTop} left-1.5 z-30 pointer-events-auto`}>
           <IconButton
             variant="secondary"
             size="sm"
@@ -1347,7 +1349,7 @@ export function App(): React.ReactElement {
 
       {/* Floating Toggle Right Sidebar Button (when sidebar is closed) */}
       {!settings.showRightSidebar && !isZenMode && (
-        <div className="absolute top-1 right-1.5 z-30 pointer-events-auto">
+        <div className={`absolute ${floatingSidebarToggleTop} right-1.5 z-30 pointer-events-auto`}>
           <IconButton
             variant="secondary"
             size="sm"
