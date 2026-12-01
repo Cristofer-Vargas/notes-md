@@ -3,6 +3,7 @@ import fsSync from 'fs'
 import path from 'path'
 import { randomUUID } from 'crypto'
 import type { VaultFileEntry, VaultNoteData, VaultSnapshot } from '../preload/index.d'
+import { rebaseNoteImages } from './rebaseNoteImages'
 
 function normalizeRelPath(relPath: string): string {
   return relPath.split(path.sep).join('/')
@@ -517,7 +518,7 @@ export async function moveVaultEntry(
   vaultPath: string,
   oldRelativePath: string,
   newParentFolderRelativePath: string
-): Promise<{ newRelativePath: string }> {
+): Promise<{ newRelativePath: string; imageRebaseFailures?: string[] }> {
   const normOldRel = normalizeRelPath(oldRelativePath)
   const normTargetFolder = normalizeRelPath(newParentFolderRelativePath || '')
 
@@ -543,9 +544,30 @@ export async function moveVaultEntry(
   await fs.mkdir(targetDir, { recursive: true })
 
   // Rename/move
+  const entryStat = await fs.stat(oldFullPath)
+  const notePaths = entryStat.isDirectory()
+    ? (await loadVaultSnapshot(oldFullPath)).notes.map((note) => note.relativePath)
+    : /\.md$/i.test(normOldRel) ? [''] : []
   await fs.rename(oldFullPath, newFullPath)
 
-  return { newRelativePath: newRelPath }
+  const imageRebaseFailures: string[] = []
+  for (const child of notePaths) {
+    const oldNotePath = child ? `${normOldRel}/${child}` : normOldRel
+    const newNotePath = child ? `${newRelPath}/${child}` : newRelPath
+    try {
+      const markdown = await readNoteFile(vaultPath, newNotePath)
+      const rebased = rebaseNoteImages(markdown, oldNotePath, newNotePath, (asset) =>
+        entryStat.isDirectory() && asset.startsWith(`${normOldRel}/`)
+          ? newRelPath + asset.slice(normOldRel.length)
+          : asset
+      )
+      if (rebased !== markdown) await writeNoteFile(vaultPath, newNotePath, rebased)
+    } catch {
+      imageRebaseFailures.push(newNotePath)
+    }
+  }
+
+  return imageRebaseFailures.length ? { newRelativePath: newRelPath, imageRebaseFailures } : { newRelativePath: newRelPath }
 }
 
 const IMAGE_MIME_TYPES: Record<string, string> = {

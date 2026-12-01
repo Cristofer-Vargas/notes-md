@@ -14,7 +14,6 @@ import TableHeader from '@tiptap/extension-table-header'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import Link from '@tiptap/extension-link'
-import Image from '@tiptap/extension-image'
 import Subscript from '@tiptap/extension-subscript'
 import Superscript from '@tiptap/extension-superscript'
 import { FontSizeExtension } from './extensions/FontSizeExtension'
@@ -22,11 +21,13 @@ import { WikiLinkExtension } from './extensions/WikiLinkExtension'
 import { CustomCodeBlock, lowlight } from './extensions/CustomCodeBlock'
 import { CustomHighlight } from './extensions/CustomHighlight'
 import { InlineIcon } from './extensions/InlineIconExtension'
+import { NoteImage } from './extensions/NoteImage'
 import { preprocessMarkdownForEditor } from '../../services/noteIndexer'
 import type { VaultNoteData } from '../../../../preload/index.d'
 import type { IndexedNoteMeta } from '../../types/app'
 
 interface WikiLinkHoverPreviewProps {
+  vaultPath: string
   targetName: string
   position: { top: number; left: number }
   resolvedNote?: VaultNoteData
@@ -37,7 +38,7 @@ interface WikiLinkHoverPreviewProps {
   onClose?: () => void
 }
 
-const NoteWysiwygContent: React.FC<{ content: string }> = ({ content }) => {
+const NoteWysiwygContent: React.FC<{ content: string; vaultPath: string; notePath: string }> = ({ content, vaultPath, notePath }) => {
   const prepared = useMemo(() => preprocessMarkdownForEditor(content), [content])
 
   const previewEditor = useEditor({
@@ -72,12 +73,12 @@ const NoteWysiwygContent: React.FC<{ content: string }> = ({ content }) => {
       TaskList,
       TaskItem.configure({ nested: true }),
       Link.configure({ openOnClick: false }),
-      Image,
+      NoteImage.configure({ getImageContext: () => ({ vaultPath, notePath }) }),
       InlineIcon,
       WikiLinkExtension
     ],
     content: prepared
-  })
+  }, [vaultPath, notePath])
 
   useEffect(() => {
     if (previewEditor) {
@@ -93,6 +94,7 @@ const NoteWysiwygContent: React.FC<{ content: string }> = ({ content }) => {
 }
 
 export const WikiLinkHoverPreview: React.FC<WikiLinkHoverPreviewProps> = ({
+  vaultPath,
   targetName,
   position,
   resolvedNote,
@@ -192,7 +194,7 @@ export const WikiLinkHoverPreview: React.FC<WikiLinkHoverPreviewProps> = ({
       {/* Body: WYSIWYG Preview if note exists, or friendly creation prompt if unresolved */}
       {resolvedNote ? (
         <>
-          <NoteWysiwygContent content={resolvedNote.content} />
+          <NoteWysiwygContent content={resolvedNote.content} vaultPath={vaultPath} notePath={resolvedNote.relativePath} />
 
           {/* Bottom Footer Info */}
           <div className="px-3.5 py-2 bg-surface-secondary/70 border-t border-surface-border flex items-center justify-between text-[10.5px] text-content-muted shrink-0">

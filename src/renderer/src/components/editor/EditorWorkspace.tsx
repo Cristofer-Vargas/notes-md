@@ -35,6 +35,7 @@ interface EditorWorkspaceProps {
   settings: AppSettings
   isZenMode: boolean
   onSaveContent: (relativePath: string, content: string) => Promise<void>
+  registerNoteSave: (path: string, save: () => Promise<void>) => () => void
   onRenameNote: (path: string, newTitle: string) => Promise<boolean>
   onNavigateWikiLink: (target: string, openInNewTab?: boolean) => void
   onToggleZenMode: () => void
@@ -72,6 +73,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   settings,
   isZenMode,
   onSaveContent,
+  registerNoteSave,
   onRenameNote,
   onNavigateWikiLink,
   onToggleZenMode,
@@ -576,6 +578,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           onToggleLayout={handleToggleLayout}
           onDropNote={(path, zone) => handleDropNote('pane-1', path, zone)}
           onSaveContent={onSaveContent}
+          registerNoteSave={registerNoteSave}
           onRenameNote={onRenameNote}
           focusTitlePath={pendingTitleFocus?.paneId === 'pane-1' ? pendingTitleFocus.path : null}
           onTitleFocusHandled={onTitleFocusHandled}
@@ -642,6 +645,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             onToggleLayout={handleToggleLayout}
             onDropNote={(path, zone) => handleDropNote('pane-2', path, zone)}
             onSaveContent={onSaveContent}
+            registerNoteSave={registerNoteSave}
             onRenameNote={onRenameNote}
             focusTitlePath={pendingTitleFocus?.paneId === 'pane-2' ? pendingTitleFocus.path : null}
             onTitleFocusHandled={onTitleFocusHandled}

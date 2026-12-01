@@ -54,6 +54,48 @@ import { getEditorFontStack } from '../../services/settingsManager'
 import { useFloatingModal } from './useFloatingModal'
 import { ResizeHandles } from './ResizeHandles'
 import { cn } from '../../utils/cn'
+import { DEFAULT_IMAGE_FOLDER, normalizeImageFolder } from '../../../../shared/noteImages'
+
+function ImageFolderSetting({ folder, onSave }: { folder: string; onSave: (folder: string) => void }): JSX.Element {
+  const [draft, setDraft] = useState(folder)
+  const [invalid, setInvalid] = useState(false)
+  useEffect(() => {
+    setDraft(folder)
+    setInvalid(false)
+  }, [folder])
+
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const normalized = normalizeImageFolder(draft || DEFAULT_IMAGE_FOLDER)
+        setInvalid(!normalized)
+        if (normalized) {
+          setDraft(normalized)
+          onSave(normalized)
+        }
+      }}
+    >
+      <label htmlFor="note-image-folder" className="text-xs font-semibold text-content-primary">Pasta de imagens</label>
+      <div className="flex items-start gap-2">
+        <Input
+          id="note-image-folder"
+          value={draft}
+          onChange={(event) => { setDraft(event.target.value); setInvalid(false) }}
+          placeholder={DEFAULT_IMAGE_FOLDER}
+          aria-describedby="note-image-folder-help"
+          aria-invalid={invalid}
+          error={invalid ? 'Informe um caminho relativo dentro do cofre.' : undefined}
+        />
+        <Button type="submit" size="sm" variant="secondary">Salvar</Button>
+      </div>
+      <p id="note-image-folder-help" className="text-xs text-content-muted">
+        Pasta dentro de cada cofre para novas importações. Deixe em branco para usar o padrão.
+      </p>
+    </form>
+  )
+}
 import {
   isValidDiscordApplicationId,
   type DiscordPresenceSettings,
@@ -693,6 +735,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {/* 2. TIPOGRAFIA & EDITOR */}
             {activeTab === 'typography' && (
               <div className="space-y-6 animate-in fade-in duration-150">
+                <ImageFolderSetting folder={settings.imageFolder} onSave={(imageFolder) => onUpdateSettings({ imageFolder })} />
                 {/* Font Family */}
                 <section className="space-y-2.5">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-content-muted">

@@ -1,4 +1,5 @@
 import type { AppSettings } from '../types/app'
+import { DEFAULT_IMAGE_FOLDER, normalizeImageFolder } from '../../../shared/noteImages'
 import {
   DEFAULT_DISCORD_PRESENCE_SETTINGS,
   normalizeDiscordPresenceSettings
@@ -21,6 +22,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   canvasStyle: 'flat',
   headingHighlightEnabled: true,
   showLeftSidebar: true,
+  imageFolder: DEFAULT_IMAGE_FOLDER,
   showRightSidebar: true,
   spellcheck: true,
   spellcheckLanguages: ['pt-BR', 'en-US'],
@@ -49,6 +51,9 @@ export function loadSettings(): AppSettings {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      imageFolder: typeof parsed.imageFolder === 'string'
+        ? normalizeImageFolder(parsed.imageFolder) ?? DEFAULT_IMAGE_FOLDER
+        : DEFAULT_IMAGE_FOLDER,
       discordPresence: normalizeDiscordPresenceSettings(parsed.discordPresence)
     }
   } catch {

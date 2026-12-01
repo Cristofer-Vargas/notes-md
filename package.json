@@ -59,6 +59,7 @@
     "hunspell-wasm": "^0.3.0",
     "lowlight": "^3.3.0",
     "lucide-react": "^0.468.0",
+    "mdast-util-from-markdown": "2.0.3",
     "mermaid": "^12.3.0",
     "pdfjs-dist": "5.7.284",
     "react": "^18.3.1",

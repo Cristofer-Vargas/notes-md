@@ -52,6 +52,8 @@ interface EditorToolbarProps {
   onToggleZenMode: () => void
   onOpenWikiLinkPicker: () => void
   onInsertIconSource: (shortcode: string) => void
+  onInsertImageSource: (source: string) => void
+  onChooseNoteImages?: () => void
   onOpenHelpModal: () => void
   onOpenAudioRecorder: (trigger: HTMLElement | null) => void
   dividerSide?: 'left' | 'right'
@@ -127,6 +129,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onToggleZenMode,
   onOpenWikiLinkPicker,
   onInsertIconSource,
+  onInsertImageSource,
+  onChooseNoteImages,
   onOpenHelpModal,
   onOpenAudioRecorder,
   dividerSide,
@@ -232,7 +236,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const handleInsertImage = (e: React.FormEvent): void => {
     e.preventDefault()
     if (imageUrl.trim()) {
-      editor.chain().focus().setImage({ src: imageUrl.trim() }).run()
+      if (isSourceMode) onInsertImageSource(imageUrl.trim())
+      else editor.chain().focus().setImage({ src: imageUrl.trim() }).run()
     }
     setImageUrl('')
     closeMenus()
@@ -440,7 +445,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             </SelectionButton>
             <SelectionButton
               type="button"
-              disabled={isSourceMode}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => setOpenDropdown('image')}
               className="w-full flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs text-content-primary hover:bg-surface-secondary disabled:opacity-40"
@@ -463,8 +467,20 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             onSubmit={handleInsertImage}
             className="absolute left-0 top-full mt-1.5 w-72 p-2.5 rounded-sm border border-surface-border bg-surface-bg shadow-xl z-50 space-y-2"
           >
-            <div className="text-xs font-semibold text-content-primary">Inserir Imagem (URL)</div>
+            {onChooseNoteImages && (
+              <SelectionButton
+                type="button"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => { closeMenus(); onChooseNoteImages() }}
+                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-content-primary hover:bg-surface-secondary"
+              >
+                <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Do computador…
+              </SelectionButton>
+            )}
+            <label htmlFor="editor-image-url" className="block text-xs font-semibold text-content-primary">Imagem por URL</label>
             <Input
+              id="editor-image-url"
               type="text"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}

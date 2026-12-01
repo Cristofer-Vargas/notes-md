@@ -59,6 +59,7 @@ interface EditorPaneViewProps {
   onToggleLayout: () => void
   onDropNote: (notePath: string, dropZone: DropZoneDirection) => void
   onSaveContent: (relativePath: string, content: string) => Promise<void>
+  registerNoteSave: (path: string, save: () => Promise<void>) => () => void
   onRenameNote: (path: string, newTitle: string) => Promise<boolean>
   focusTitlePath: string | null
   onTitleFocusHandled: () => void
@@ -98,6 +99,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   onToggleLayout,
   onDropNote,
   onSaveContent,
+  registerNoteSave,
   onRenameNote,
   focusTitlePath,
   onTitleFocusHandled,
@@ -202,6 +204,11 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   }
 
   const handleEditorDragOver = (e: React.DragEvent): void => {
+    if (e.dataTransfer.types.includes('Files')) {
+      setDropZone(null)
+      e.preventDefault()
+      return
+    }
     const hasNoteOrTab =
       e.dataTransfer.types.includes('application/notes-md-tab') ||
       e.dataTransfer.types.includes('application/notes-md-entry') ||
@@ -229,6 +236,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   const handleEditorDrop = (e: React.DragEvent): void => {
     e.preventDefault()
     e.stopPropagation()
+    if (e.dataTransfer.types.includes('Files')) return
     const zone = dropZone || calculateDropZone(e)
     setDropZone(null)
     setDragOverTabPath(null)
@@ -240,9 +248,12 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   }
 
   const handleTabDropCapture = (e: React.DragEvent): void => {
+    if (e.dataTransfer.types.includes('Files')) {
+      onFocusPane()
+      return
+    }
     const isTabDrop =
-      e.dataTransfer.types.includes('application/notes-md-tab') ||
-      draggedTabInfo !== null
+      e.dataTransfer.types.includes('application/notes-md-tab') || draggedTabInfo !== null
     if (isTabDrop) handleEditorDrop(e)
   }
 
@@ -487,6 +498,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
             settings={settings}
             onUpdateSettings={onUpdateSettings}
             onSaveContent={onSaveContent}
+            registerNoteSave={registerNoteSave}
             onRenameNote={onRenameNote}
             shouldFocusTitle={focusTitlePath === activeNote.relativePath}
             onTitleFocusHandled={onTitleFocusHandled}

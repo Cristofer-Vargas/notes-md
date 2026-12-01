@@ -1,5 +1,5 @@
 import { app, shell, BrowserWindow, ipcMain, dialog, session, powerMonitor, Notification, systemPreferences } from 'electron'
-import { join } from 'path'
+import { basename, join } from 'path'
 import { existsSync } from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import {
@@ -35,6 +35,8 @@ import {
 import { AppUpdateService } from './updateService'
 import { PomodoroService } from './pomodoroService'
 import { listSystemFonts } from './fontService'
+import { importNoteImages, readImageSource, readNoteImage } from './noteImageService'
+import { NOTE_IMAGE_TYPES, type NoteImageUpload } from '../shared/noteImages'
 import type { PomodoroAction, PomodoroContext, PomodoroDebugAction, PomodoroNote, PomodoroSettings } from '../shared/pomodoro'
 import type {
   DiscordPresenceContext,
@@ -532,6 +534,38 @@ app.whenReady().then(() => {
       throw new Error('PDF indisponível no cofre atual.')
     }
     return readVaultPdf(vaultPath, relativePath)
+  })
+
+  const assertNoteImageVault = (event: Electron.IpcMainInvokeEvent, vaultPath: string): void => {
+    if (event.sender !== primaryWindow?.webContents || !vaultWatcher?.isWatching(vaultPath)) {
+      throw new Error('O cofre da nota não está disponível.')
+    }
+  }
+  ipcMain.handle('vault:choose-note-images', async (event, vaultPath: string, folder: string) => {
+    assertNoteImageVault(event, vaultPath)
+    const picked = await dialog.showOpenDialog(primaryWindow!, {
+      title: 'Inserir imagens na nota',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Imagens', extensions: Object.keys(NOTE_IMAGE_TYPES) }]
+    })
+    if (picked.canceled) return []
+    assertNoteImageVault(event, vaultPath)
+    return importNoteImages(vaultPath, folder, picked.filePaths.map((filePath) => ({
+      name: basename(filePath),
+      read: () => readImageSource(filePath)
+    })))
+  })
+  ipcMain.handle('vault:import-note-image', async (event, vaultPath: string, folder: string, upload: NoteImageUpload) => {
+    assertNoteImageVault(event, vaultPath)
+    if (typeof upload?.name !== 'string' || !(upload.bytes instanceof Uint8Array)) {
+      throw new Error('Arquivo de imagem inválido.')
+    }
+    const [result] = await importNoteImages(vaultPath, folder, [{ name: upload.name, read: async () => upload.bytes }])
+    return result
+  })
+  ipcMain.handle('vault:read-note-image', (event, vaultPath: string, relativePath: string) => {
+    assertNoteImageVault(event, vaultPath)
+    return readNoteImage(vaultPath, relativePath)
   })
 
   ipcMain.handle('vault:save-audio', async (_event, vaultPath: string, audioBytes: Uint8Array, contentType: string) =>

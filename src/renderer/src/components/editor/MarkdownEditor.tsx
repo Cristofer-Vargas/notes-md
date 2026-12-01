@@ -19,7 +19,6 @@ import TableHeader from '@tiptap/extension-table-header'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import Link from '@tiptap/extension-link'
-import Image from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
 import Subscript from '@tiptap/extension-subscript'
 import Superscript from '@tiptap/extension-superscript'
@@ -48,6 +47,10 @@ import { CustomCodeBlock, lowlight } from './extensions/CustomCodeBlock'
 import { CustomHighlight } from './extensions/CustomHighlight'
 import { VaultAudio } from './extensions/VaultAudioExtension'
 import { InlineIcon } from './extensions/InlineIconExtension'
+import { NoteImage } from './extensions/NoteImage'
+import { insertImageBlocks, mapSourceImagePosition } from './noteImageInsertion'
+import { MAX_NOTE_IMAGE_BYTES, noteImageMarkdown, noteImageSource, type NoteImageImportResult } from '../../../../shared/noteImages'
+import { useNotification } from '../notifications/NotificationProvider'
 import { HeadingFold, foldedHeadingsContainingRange, getFoldedHeadingReferences, headingFoldKey, restoreFoldedHeadings, type FoldedHeadingReference } from './extensions/HeadingFold'
 import {
   applyHighlightColor,
@@ -90,6 +93,7 @@ interface MarkdownEditorProps {
   settings: AppSettings
   onUpdateSettings: (partial: Partial<AppSettings>) => void
   onSaveContent: (relativePath: string, newMarkdown: string) => Promise<void>
+  registerNoteSave: (path: string, save: () => Promise<void>) => () => void
   onRenameNote: (path: string, newTitle: string) => Promise<boolean>
   shouldFocusTitle: boolean
   onTitleFocusHandled: () => void
@@ -162,6 +166,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   settings,
   onUpdateSettings,
   onSaveContent,
+  registerNoteSave,
   onRenameNote,
   shouldFocusTitle,
   onTitleFocusHandled,
@@ -175,6 +180,13 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   onAudioNavigationHandled
 }) => {
   const sideNotes = useSideNotes(vaultPath)
+  const notify = useNotification()
+  const imageImportRef = useRef<{ sourceMode: boolean; position: number; stale: boolean } | null>(null)
+  useLayoutEffect(() => {
+    return () => {
+      if (imageImportRef.current) imageImportRef.current.stale = true
+    }
+  }, [vaultPath, activeNote?.fullPath])
   const vaultPathRef = useRef(vaultPath)
   vaultPathRef.current = vaultPath
   const audioInsertTargetRef = useRef<Editor | null>(null)
@@ -246,6 +258,9 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   const wikiEditorRef = useRef<Editor | null>(null)
   const disposeSideEditor = useCallback((instance: Editor) => setSideEditor((current) => current === instance ? null : current), [])
   const [isSourceMode, setIsSourceMode] = useState(false)
+  useLayoutEffect(() => {
+    if (imageImportRef.current) imageImportRef.current.stale = true
+  }, [isSourceMode])
   const [rawMarkdown, setRawMarkdown] = useState('')
   const [wordCount, setWordCount] = useState(0)
   const [noteTitleInput, setNoteTitleInput] = useState('')
@@ -589,7 +604,9 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           rel: 'noopener noreferrer'
         }
       }),
-      Image,
+      NoteImage.configure({
+        getImageContext: () => ({ vaultPath: vaultPathRef.current, notePath: activeNotePathRef.current })
+      }),
       VaultAudio.configure({ getVaultPath: () => vaultPathRef.current }),
       InlineIcon,
       WikiLinkExtension,
@@ -606,6 +623,11 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     content: '',
     onFocus: () => setSideEditor(null),
     onTransaction: ({ transaction, editor: instance }) => {
+      const pendingImage = imageImportRef.current
+      if (transaction.docChanged && pendingImage && !pendingImage.sourceMode) {
+        if (isInternalUpdateRef.current) pendingImage.stale = true
+        else pendingImage.position = transaction.mapping.map(pendingImage.position, 1)
+      }
       if (isInternalUpdateRef.current) return
       if (transaction.docChanged || transaction.getMeta(headingFoldKey)) persistHeadingFolds(instance)
       if (!transaction.docChanged) return
@@ -1007,6 +1029,11 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   }, [])
 
   useEffect(() => {
+    if (!activeNote) return
+    return registerNoteSave(activeNote.relativePath, flushPendingSave)
+  }, [activeNote?.relativePath, flushPendingSave, registerNoteSave])
+
+  useEffect(() => {
     const handleFlush = () => {
       void flushPendingSave().catch(() => {})
     }
@@ -1089,6 +1116,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       Date.now() - lastInternalEditTimeRef.current > 600
 
     if (isExternalModification) {
+      if (imageImportRef.current) imageImportRef.current.stale = true
       lastSavedMarkdownRef.current = activeNote.content
       hasPendingSaveRef.current = false
       setRawMarkdown(activeNote.content)
@@ -1488,6 +1516,11 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   }
 
   const updateRawMarkdown = (nextMd: string): void => {
+    const pendingImage = imageImportRef.current
+    if (pendingImage?.sourceMode) {
+      pendingImage.position = mapSourceImagePosition(rawMarkdownRef.current, nextMd, pendingImage.position)
+    }
+    rawMarkdownRef.current = nextMd
     setRawMarkdown(nextMd)
     if (editor && !editor.isDestroyed) {
       const previousDoc = editor.state.doc
@@ -1539,6 +1572,106 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       const cursor = from + shortcode.length
       input.setSelectionRange(cursor, cursor)
     })
+  }
+
+  const insertImagesInSource = (blocks: string[], position: number): void => {
+    const input = sourceRef.current
+    const result = insertImageBlocks(rawMarkdownRef.current, position, blocks)
+    updateRawMarkdown(result.value)
+    window.requestAnimationFrame(() => {
+      if (!input || input !== sourceRef.current) return
+      input.focus()
+      input.setSelectionRange(result.cursor, result.cursor)
+    })
+  }
+
+  const importImages = async (files?: File[], dropPosition?: number): Promise<void> => {
+    if (!activeNote || !editor || editor.isDestroyed ||
+        activeNote.fullPath !== activeNoteKeyRef.current || hydratedEditorRef.current?.path !== activeNote.fullPath) {
+      notify({ title: 'Inserir imagens', message: 'Abra uma nota antes de importar imagens.' })
+      return
+    }
+    if (imageImportRef.current) {
+      notify({ title: 'Inserir imagens', message: 'Aguarde a importação em andamento nesta janela.' })
+      return
+    }
+    const target = {
+      sourceMode: isSourceMode,
+      position: isSourceMode ? sourceRef.current?.selectionEnd ?? rawMarkdown.length : dropPosition ?? editor.state.selection.to,
+      stale: false
+    }
+    imageImportRef.current = target
+    try {
+      let results: NoteImageImportResult[]
+      if (files) {
+        results = []
+        for (const file of files) {
+          if (target.stale) break
+          if (file.size > MAX_NOTE_IMAGE_BYTES) {
+            results.push({ name: file.name, error: 'A imagem excede 25 MB.' })
+            continue
+          }
+          try {
+            results.push(await window.electronAPI.importNoteImage(vaultPath, settings.imageFolder, {
+              name: file.name,
+              bytes: new Uint8Array(await file.arrayBuffer())
+            }))
+          } catch {
+            results.push({ name: file.name, error: 'Não foi possível importar o arquivo.' })
+          }
+        }
+      } else {
+        results = await window.electronAPI.chooseNoteImages(vaultPath, settings.imageFolder)
+      }
+      imageImportRef.current = null
+
+      const imported = results.flatMap((result) => 'relativePath' in result ? [{
+        src: noteImageSource(activeNote.relativePath, result.relativePath),
+        alt: result.name.replace(/\.[^.]+$/, '')
+      }] : [])
+      if (imported.length > 0) {
+        const stillAvailable = !target.stale && !editor.isDestroyed &&
+          activeNoteKeyRef.current === activeNote.fullPath && isSourceModeRef.current === target.sourceMode
+        let inserted = false
+        if (stillAvailable && target.sourceMode && sourceRef.current) {
+          insertImagesInSource(imported.map(({ src, alt }) => noteImageMarkdown(src, alt)), target.position)
+          inserted = true
+        } else if (stillAvailable && !target.sourceMode) {
+          inserted = editor.chain().focus().insertContentAt(target.position, imported.map((attrs) => ({ type: 'image', attrs }))).run()
+        }
+        if (!inserted) notify({ title: 'Imagens copiadas', message: 'A posição original não está mais disponível. Os arquivos copiados continuam no cofre.' })
+        else void flushPendingSave().catch(() => {
+          notify({ title: 'Imagens copiadas', message: 'Não foi possível salvar a nota no disco. As imagens continuam no cofre.' })
+        })
+      } else if (target.stale && files) {
+        notify({ title: 'Importação interrompida', message: 'A nota ou o modo de edição mudou durante a importação.' })
+      }
+      const failures = results.flatMap((result) => 'error' in result ? [`${result.name} — ${result.error}`] : [])
+      if (failures.length) notify({ title: 'Algumas imagens não foram importadas', message: failures.join(' · ') })
+    } catch (error) {
+      const message = error instanceof Error ? error.message.replace(/^.*?Error: /, '') : 'Não foi possível importar as imagens.'
+      notify({ title: 'Inserir imagens', message })
+    } finally {
+      if (imageImportRef.current === target) imageImportRef.current = null
+    }
+  }
+
+  const handleImageDragOver = (event: React.DragEvent): void => {
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = 'copy'
+  }
+
+  const handleImageDrop = (event: React.DragEvent): void => {
+    const files = Array.from(event.dataTransfer.files)
+    if (!files.length) return
+    event.preventDefault()
+    event.stopPropagation()
+    const position = !isSourceMode && editor
+      ? editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? editor.state.doc.content.size
+      : undefined
+    void importImages(files, position)
   }
 
   // Handle click & hover on [[WikiLink]] nodes and external links inside the editor
@@ -1696,6 +1829,11 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         onToggleZenMode={onToggleZenMode}
         onOpenWikiLinkPicker={handleOpenWikiPickerFromToolbar}
         onInsertIconSource={insertIconShortcodeInSource}
+        onInsertImageSource={(src) => insertImagesInSource(
+          [noteImageMarkdown(src.replace(/[\s()]/g, (character) => character === '(' ? '%28' : character === ')' ? '%29' : encodeURIComponent(character)), '')],
+          sourceRef.current?.selectionEnd ?? rawMarkdown.length
+        )}
+        onChooseNoteImages={sideEditor ? undefined : () => void importImages()}
         onOpenHelpModal={onOpenHelpModal}
         dividerSide={toolbarDividerSide}
         sideNoteControls={
@@ -1866,6 +2004,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           {isSourceMode ? (
             <textarea
               ref={sourceRef}
+              onDragOver={handleImageDragOver}
+              onDrop={handleImageDrop}
               onFocus={() => setSideEditor(null)}
               onContextMenu={(event) => { event.preventDefault(); setSourceMenu({ x: event.clientX, y: event.clientY }) }}
               value={rawMarkdown}
@@ -1948,6 +2088,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
             />
           ) : (
             <div
+              onDragOverCapture={handleImageDragOver}
+              onDropCapture={handleImageDrop}
               onMouseDownCapture={(event) => {
                 const target = event.target as HTMLElement
                 if (event.button === 0 && editor?.view.dom.contains(target) && !target.closest('[contenteditable="false"], button, input, textarea, select')) setSideEditor(null)
@@ -2186,6 +2328,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       {/* [[WikiLink]] Hover Preview Card */}
       {hoverPreview && (
         <WikiLinkHoverPreview
+          vaultPath={vaultPath}
           targetName={hoverPreview.targetName}
           position={hoverPreview.position}
           resolvedNote={resolvedHoverNote}

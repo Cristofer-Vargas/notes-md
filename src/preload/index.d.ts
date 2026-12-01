@@ -5,6 +5,7 @@ import type {
 } from '../shared/discordPresence'
 import type { AppRuntimeInfo, AppUpdateState } from '../shared/appUpdate'
 import type { SideNote } from '../shared/sideNotes'
+import type { NoteImageImportResult, NoteImageUpload } from '../shared/noteImages'
 import type { PomodoroAction, PomodoroContext, PomodoroDebugAction, PomodoroNote, PomodoroReward, PomodoroSession, PomodoroSettings, PomodoroSound, PomodoroState } from '../shared/pomodoro'
 
 export interface VaultFileEntry {
@@ -81,12 +82,15 @@ export interface ElectronAPI {
     vaultPath: string,
     oldRelativePath: string,
     newParentFolderRelativePath: string
-  ) => Promise<{ newRelativePath: string }>
+  ) => Promise<{ newRelativePath: string; imageRebaseFailures?: string[] }>
   readImageBase64: (
     vaultPath: string,
     relativePath: string
   ) => Promise<{ dataUrl: string; size: number } | null>
   readVaultPdf: (vaultPath: string, relativePath: string) => Promise<Uint8Array>
+  chooseNoteImages: (vaultPath: string, folder: string) => Promise<NoteImageImportResult[]>
+  importNoteImage: (vaultPath: string, folder: string, upload: NoteImageUpload) => Promise<NoteImageImportResult>
+  readNoteImage: (vaultPath: string, relativePath: string) => Promise<{ mime: string; bytes: Uint8Array } | null>
   saveVaultAudio: (vaultPath: string, audioBytes: Uint8Array, contentType: string) => Promise<{ relativePath: string; size: number }>
   readVaultAudioBase64: (vaultPath: string, relativePath: string) => Promise<{ dataUrl: string; size: number } | null>
   deleteVaultAudio: (vaultPath: string, relativePath: string) => Promise<boolean>

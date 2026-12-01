@@ -26,6 +26,7 @@ const mockSettings: AppSettings = {
   canvasStyle: 'paper',
   headingHighlightEnabled: true,
   showLeftSidebar: true,
+  imageFolder: '.notes-md/images',
   showRightSidebar: true,
   spellcheck: true,
   spellcheckLanguages: ['pt-BR'],

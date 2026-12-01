@@ -52,6 +52,7 @@ export interface AppSettings {
   canvasStyle: CanvasStylePreset
   headingHighlightEnabled: boolean
   showLeftSidebar: boolean
+  imageFolder: string
   showRightSidebar: boolean
   spellcheck: boolean
   spellcheckLanguages: string[]

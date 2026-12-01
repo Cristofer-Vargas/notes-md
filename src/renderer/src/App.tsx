@@ -44,11 +44,13 @@ import {
 import { loadVaultSession, pruneLegacyHeadingFoldStates, saveVaultSession } from './services/vaultSession'
 import type { VaultAudioNavigationTarget, VaultAudioReference } from './services/vaultAudioReferences'
 import { indexVaultPdfs } from './services/vaultPdfs'
+import { useNotification } from './components/notifications/NotificationProvider'
 
 const LAST_VAULT_STORAGE_KEY = 'notes-md:last-vault'
 const RECENT_VAULTS_KEY = 'notes-md:recent-vaults:v1'
 
 export function App(): React.ReactElement {
+  const notify = useNotification()
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
 
   const [vaultPath, setVaultPath] = useState<string>('')
@@ -800,6 +802,11 @@ export function App(): React.ReactElement {
   }, [])
 
   const pendingNoteWritesRef = useRef<Map<string, Promise<void>>>(new Map())
+  const openNoteSavesRef = useRef(new Map<() => Promise<void>, string>())
+  const registerNoteSave = useCallback((path: string, save: () => Promise<void>) => {
+    openNoteSavesRef.current.set(save, path)
+    return () => { openNoteSavesRef.current.delete(save) }
+  }, [])
 
   // Save content to disk and update in-memory state immediately
   const handleSaveContent = useCallback(
@@ -1047,8 +1054,12 @@ export function App(): React.ReactElement {
   const handleMoveEntry = useCallback(
     async (oldRelativePath: string, newParentFolderRelativePath: string) => {
       if (!vaultPath) return
+      pendingRenameOperationsRef.current += 1
       try {
-        const { newRelativePath } = await window.electronAPI.moveEntry(
+        const belongsToEntry = (path: string): boolean => path === oldRelativePath || path.startsWith(oldRelativePath + '/')
+        await Promise.all([...openNoteSavesRef.current].filter(([, path]) => belongsToEntry(path)).map(([save]) => save()))
+        await Promise.all([...pendingNoteWritesRef.current].filter(([path]) => belongsToEntry(path)).map(([, write]) => write))
+        const { newRelativePath, imageRebaseFailures } = await window.electronAPI.moveEntry(
           vaultPath,
           oldRelativePath,
           newParentFolderRelativePath
@@ -1097,11 +1108,17 @@ export function App(): React.ReactElement {
 
         const refreshed = await window.electronAPI.loadVault(vaultPath)
         applyVaultSnapshot(refreshed, targetActive)
+        if (imageRebaseFailures?.length) {
+          notify({ title: 'Item movido', message: `Não foi possível ajustar os caminhos de imagens em ${imageRebaseFailures.join(', ')}.` })
+        }
       } catch (err: any) {
         console.error('Falha ao mover item:', err)
+        notify({ title: 'Mover arquivo', message: 'Não foi possível concluir a movimentação.' })
+      } finally {
+        pendingRenameOperationsRef.current -= 1
       }
     },
-    [vaultPath, activeNotePath, applyVaultSnapshot]
+    [vaultPath, activeNotePath, applyVaultSnapshot, notify]
   )
 
   const handleOpenImage = useCallback(
@@ -1442,6 +1459,7 @@ export function App(): React.ReactElement {
           settings={settings}
           isZenMode={isZenMode}
           onSaveContent={handleSaveContent}
+          registerNoteSave={registerNoteSave}
           onRenameNote={performRename}
           onNavigateWikiLink={handleNavigateWikiLink}
           onToggleZenMode={() => setIsZenMode((prev) => !prev)}
@@ -1652,6 +1670,7 @@ export function App(): React.ReactElement {
       {/* Obsidian-style WYSIWYG Hover Preview Modal for Sidebars and File Explorer */}
       {appHoverPreview && (
         <WikiLinkHoverPreview
+          vaultPath={vaultPath}
           targetName={appHoverPreview.targetName}
           position={appHoverPreview.position}
           resolvedNote={

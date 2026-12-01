@@ -82,6 +82,12 @@ const api: ElectronAPI = {
     ipcRenderer.invoke('vault:read-image-base64', vaultPath, relativePath),
   readVaultPdf: (vaultPath: string, relativePath: string) =>
     ipcRenderer.invoke('vault:read-pdf', vaultPath, relativePath),
+  chooseNoteImages: (vaultPath, folder) =>
+    ipcRenderer.invoke('vault:choose-note-images', vaultPath, folder),
+  importNoteImage: (vaultPath, folder, upload) =>
+    ipcRenderer.invoke('vault:import-note-image', vaultPath, folder, upload),
+  readNoteImage: (vaultPath, relativePath) =>
+    ipcRenderer.invoke('vault:read-note-image', vaultPath, relativePath),
   saveVaultAudio: (vaultPath: string, audioBytes: Uint8Array, contentType: string) =>
     ipcRenderer.invoke('vault:save-audio', vaultPath, audioBytes, contentType),
   readVaultAudioBase64: (vaultPath: string, relativePath: string) =>
