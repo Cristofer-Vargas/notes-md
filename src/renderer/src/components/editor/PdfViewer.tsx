@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { AnnotationMode, getDocument, PDFWorker, type PDFDocumentLoadingTask, type PDFDocumentProxy, type RenderTask } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import type { VaultFileEntry } from '../../../../preload/index.d'
 import { IconButton } from '../ui'
+import { loadNoteViewState, saveNoteViewState } from '../../services/vaultSession'
 
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 4
@@ -124,10 +125,41 @@ export default function PdfViewer({ vaultPath, file, hasRightSplitDivider = fals
   const drag = useRef<{ pointerId: number; x: number; y: number; left: number; top: number } | null>(null)
   const zoomAnchor = useRef<{ x: number; y: number; viewportX: number; viewportY: number } | null>(null)
   const zoomValue = useRef(1)
+  const scrollSaveTimeoutRef = useRef<number | null>(null)
   const [dragging, setDragging] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [document, setDocument] = useState<{ pdf: PDFDocumentProxy; size: PageSize } | null>(null)
   const [error, setError] = useState('')
+
+  const persistScrollPosition = useCallback((): void => {
+    const area = scrollArea.current
+    if (!area || !document) return
+    saveNoteViewState(vaultPath, file.relativePath, { scrollTop: area.scrollTop, scrollLeft: area.scrollLeft })
+  }, [document, file.relativePath, vaultPath])
+
+  const scheduleScrollPositionSave = useCallback((): void => {
+    if (scrollSaveTimeoutRef.current !== null) window.clearTimeout(scrollSaveTimeoutRef.current)
+    scrollSaveTimeoutRef.current = window.setTimeout(() => {
+      scrollSaveTimeoutRef.current = null
+      persistScrollPosition()
+    }, 300)
+  }, [persistScrollPosition])
+
+  useEffect(() => {
+    const flushScrollPosition = (): void => {
+      if (scrollSaveTimeoutRef.current !== null) window.clearTimeout(scrollSaveTimeoutRef.current)
+      scrollSaveTimeoutRef.current = null
+      persistScrollPosition()
+    }
+
+    window.addEventListener('beforeunload', flushScrollPosition)
+    window.addEventListener('pagehide', flushScrollPosition)
+    return () => {
+      window.removeEventListener('beforeunload', flushScrollPosition)
+      window.removeEventListener('pagehide', flushScrollPosition)
+      flushScrollPosition()
+    }
+  }, [persistScrollPosition])
 
   useEffect(() => {
     let cancelled = false
@@ -156,7 +188,11 @@ export default function PdfViewer({ vaultPath, file, hasRightSplitDivider = fals
         if (cancelled) return
         const { width, height } = page.getViewport({ scale: 1 })
         const available = (scrollArea.current?.clientWidth ?? width) - PAGE_PADDING * 2
-        const initialZoom = Math.max(MIN_ZOOM, Math.min(1, available / width))
+        const fittedZoom = Math.max(MIN_ZOOM, Math.min(1, available / width))
+        const savedZoom = loadNoteViewState(vaultPath, file.relativePath)?.pdfZoom
+        const initialZoom = typeof savedZoom === 'number' && Number.isFinite(savedZoom)
+          ? Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, savedZoom))
+          : fittedZoom
         zoomValue.current = initialZoom
         setZoom(initialZoom)
         setDocument({ pdf, size: { width, height } })
@@ -182,6 +218,19 @@ export default function PdfViewer({ vaultPath, file, hasRightSplitDivider = fals
 
   useLayoutEffect(() => {
     const area = scrollArea.current
+    if (!area || !document) return
+    const savedViewState = loadNoteViewState(vaultPath, file.relativePath)
+    const maximumScrollTop = Math.max(0, area.scrollHeight - area.clientHeight)
+    const maximumScrollLeft = Math.max(0, area.scrollWidth - area.clientWidth)
+    const savedScrollTop = savedViewState?.scrollTop ?? 0
+    const savedScrollLeft = savedViewState?.scrollLeft ?? 0
+    const hasLegacyZoom = savedViewState?.pdfZoom !== undefined
+    area.scrollTop = !hasLegacyZoom && savedScrollTop > maximumScrollTop ? 0 : Math.min(savedScrollTop, maximumScrollTop)
+    area.scrollLeft = !hasLegacyZoom && savedScrollLeft > maximumScrollLeft ? 0 : Math.min(savedScrollLeft, maximumScrollLeft)
+  }, [document, file.relativePath, vaultPath])
+
+  useLayoutEffect(() => {
+    const area = scrollArea.current
     const anchor = zoomAnchor.current
     if (!area || !anchor) return
     area.scrollLeft = anchor.x * area.scrollWidth - anchor.viewportX
@@ -204,6 +253,7 @@ export default function PdfViewer({ vaultPath, file, hasRightSplitDivider = fals
       viewportY
     }
     zoomValue.current = nextZoom
+    saveNoteViewState(vaultPath, file.relativePath, { pdfZoom: nextZoom })
     setZoom(nextZoom)
   }
 
@@ -250,7 +300,7 @@ export default function PdfViewer({ vaultPath, file, hasRightSplitDivider = fals
         <output className="min-w-12 text-center text-xs tabular-nums text-content-secondary" aria-label="Zoom" title="Use Ctrl + roda do mouse para ajustar o zoom">{document ? `${Math.round(zoom * 100)}%` : '—'}</output>
         <IconButton size="sm" tooltip="Aumentar zoom" icon={<Plus className="h-4 w-4" />} disabled={!document || zoom >= MAX_ZOOM} onClick={() => changeZoom(ZOOM_STEP)} />
       </div>
-      <div ref={scrollArea} tabIndex={0} aria-label="Páginas do PDF" className="min-h-0 flex-1 overflow-auto focus-visible:outline-accent">
+      <div ref={scrollArea} onScroll={scheduleScrollPositionSave} tabIndex={0} aria-label="Páginas do PDF" className="min-h-0 flex-1 overflow-auto focus-visible:outline-accent">
         {document ? (
           <div
             className={`flex w-max min-w-full min-h-full select-none flex-col gap-4 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}

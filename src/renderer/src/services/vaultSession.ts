@@ -9,7 +9,9 @@ export interface PersistedHeadingFoldReference {
 export interface PersistedNoteViewState {
   foldedHeadings: PersistedHeadingFoldReference[]
   scrollTop: number
+  scrollLeft?: number
   sideNotesCollapsed: boolean
+  pdfZoom?: number
 }
 
 export interface PersistedEditorPane {
@@ -78,7 +80,9 @@ export function loadNoteViewState(vaultPath: string, notePath: string): Persiste
   return {
     foldedHeadings,
     scrollTop: Number.isFinite(saved.scrollTop) ? Math.max(0, saved.scrollTop) : 0,
-    sideNotesCollapsed: saved.sideNotesCollapsed === true
+    scrollLeft: typeof saved.scrollLeft === 'number' && Number.isFinite(saved.scrollLeft) ? Math.max(0, saved.scrollLeft) : 0,
+    sideNotesCollapsed: saved.sideNotesCollapsed === true,
+    pdfZoom: typeof saved.pdfZoom === 'number' && Number.isFinite(saved.pdfZoom) && saved.pdfZoom > 0 ? saved.pdfZoom : undefined
   }
 }
 
@@ -93,11 +97,13 @@ export function saveNoteViewState(
     const session = allSessions[vaultPath]
     if (session && !session.openTabPaths?.includes(notePath)) return
 
-    const previous = session?.noteViewStates?.[notePath] ?? { foldedHeadings: [], scrollTop: 0, sideNotesCollapsed: false }
+    const previous = session?.noteViewStates?.[notePath] ?? { foldedHeadings: [], scrollTop: 0, sideNotesCollapsed: false, pdfZoom: undefined }
     const nextState: PersistedNoteViewState = {
       foldedHeadings: update.foldedHeadings ?? previous.foldedHeadings,
       scrollTop: update.scrollTop === undefined ? previous.scrollTop : Math.max(0, update.scrollTop),
-      sideNotesCollapsed: update.sideNotesCollapsed ?? previous.sideNotesCollapsed ?? false
+      scrollLeft: update.scrollLeft === undefined ? previous.scrollLeft : Math.max(0, update.scrollLeft),
+      sideNotesCollapsed: update.sideNotesCollapsed ?? previous.sideNotesCollapsed ?? false,
+      pdfZoom: update.pdfZoom === undefined ? previous.pdfZoom : Math.max(0.01, update.pdfZoom)
     }
     const nextSession: PersistedVaultSession = session
       ? { ...session, noteViewStates: { ...session.noteViewStates, [notePath]: nextState } }
