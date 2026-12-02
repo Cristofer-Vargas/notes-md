@@ -12,42 +12,6 @@ const api: ElectronAPI = {
     ipcRenderer.on('side-notes:changed', listener)
     return () => { ipcRenderer.removeListener('side-notes:changed', listener) }
   },
-  getPomodoro: () => ipcRenderer.invoke('pomodoro:get'),
-  getPomodoroHistory: () => ipcRenderer.invoke('pomodoro:history'),
-  deletePomodoroHistory: (from, to) => ipcRenderer.invoke('pomodoro:delete-history', from, to),
-  openPomodoroReports: () => ipcRenderer.invoke('pomodoro:show-reports'),
-  onOpenPomodoroReports: (callback) => {
-    const listener = (): void => callback()
-    ipcRenderer.on('pomodoro:show-reports', listener)
-    return () => { ipcRenderer.removeListener('pomodoro:show-reports', listener) }
-  },
-  getPomodoroContext: () => ipcRenderer.invoke('pomodoro:get-context'),
-  setPomodoroContext: (context) => ipcRenderer.invoke('pomodoro:set-context', context),
-  onPomodoroContext: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, context: Parameters<typeof callback>[0]): void => callback(context)
-    ipcRenderer.on('pomodoro:context', listener)
-    return () => { ipcRenderer.removeListener('pomodoro:context', listener) }
-  },
-  pomodoroAction: (action, note) => ipcRenderer.invoke('pomodoro:action', action, note),
-  configurePomodoro: (settings) => ipcRenderer.invoke('pomodoro:configure', settings),
-  debugPomodoro: (action) => ipcRenderer.invoke('pomodoro:debug', action),
-  openPomodoroWindow: () => ipcRenderer.invoke('pomodoro:open-window'),
-  setPomodoroAlwaysOnTop: (enabled) => ipcRenderer.invoke('pomodoro:always-on-top', enabled),
-  onPomodoroState: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, state: Parameters<typeof callback>[0]): void => callback(state)
-    ipcRenderer.on('pomodoro:state', listener)
-    return () => { ipcRenderer.removeListener('pomodoro:state', listener) }
-  },
-  onPomodoroSound: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, sound: Parameters<typeof callback>[0]): void => callback(sound)
-    ipcRenderer.on('pomodoro:sound', listener)
-    return () => { ipcRenderer.removeListener('pomodoro:sound', listener) }
-  },
-  onPomodoroReward: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, reward: Parameters<typeof callback>[0], level: number): void => callback(reward, level)
-    ipcRenderer.on('pomodoro:reward', listener)
-    return () => { ipcRenderer.removeListener('pomodoro:reward', listener) }
-  },
   getDefaultVault: () => ipcRenderer.invoke('vault:get-default'),
   selectVaultFolder: () => ipcRenderer.invoke('vault:select-folder'),
   loadVault: (vaultPath: string) => ipcRenderer.invoke('vault:load', vaultPath),

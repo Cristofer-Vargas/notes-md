@@ -51,5 +51,4 @@ Para facilitar a leitura dos outros capítulos, aqui estão alguns conceitos fre
 - **Split Panes**: Janelas divididas na mesma tela (lado a lado ou em cima e embaixo) para trabalhar com dois arquivos ao mesmo tempo.
 - **Side Notes (Observações Laterais)**: Anotações independentes ancoradas a trechos específicos de uma nota para registrar comentários sem poluir o texto principal.
 - **Áudio no Cofre**: Gravações de voz convertidas localmente para MP3 e armazenadas em `.notes-md/audio/` dentro do cofre, reproduzidas por um player com forma de onda dentro da nota.
-- **Pomodoro & Gamificação**: Timer integrado com ciclos de foco/pausa, histórico, relatórios, acúmulo de XP e constelação visual.
 - **SemVer (Versionamento Semântico)**: Padrão numérico (`Maior.Menor.Correção`, ex.: `1.6.0`) para organizar a evolução estável de um aplicativo.

@@ -33,9 +33,6 @@ import { ImagePreviewModal } from './components/modals/ImagePreviewModal'
 import { QuickSwitcherModal } from './components/modals/QuickSwitcherModal'
 import { VaultSearchModal } from './components/modals/VaultSearchModal'
 import { HelpShortcutsModal } from './components/modals/HelpShortcutsModal'
-import { PomodoroBar } from './components/pomodoro/PomodoroBar'
-import { PomodoroReports } from './components/pomodoro/PomodoroReports'
-import { playPomodoroSound } from './components/pomodoro/pomodoroSounds'
 import { InputPromptModal } from './components/modals/InputPromptModal'
 import { WikiLinkHoverPreview } from './components/editor/WikiLinkHoverPreview'
 import { DiscordLoadingScreen } from './components/common/DiscordLoadingScreen'
@@ -184,7 +181,6 @@ export function App(): React.ReactElement {
 
   const activePane = activePaneId === 'pane-1' ? pane1 : pane2
   const activeNotePath = activePane.activeNotePath || pane1.activeNotePath || null
-  const pomodoroContext = useMemo(() => ({ vaultPath, vaultName, activePath: activeNotePath, notes: notes.map(({ relativePath, name }) => ({ relativePath, name })) }), [vaultPath, vaultName, activeNotePath, notes])
   const openTabs = useMemo(() => {
     const list = [...pane1.tabs]
     for (const t of pane2.tabs) {
@@ -210,9 +206,6 @@ export function App(): React.ReactElement {
 
   const [isZenMode, setIsZenMode] = useState(false)
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-  const [isPomodoroReportsOpen, setIsPomodoroReportsOpen] = useState(false)
-  useEffect(() => window.electronAPI.onPomodoroSound(playPomodoroSound), [])
-  useEffect(() => window.electronAPI.onOpenPomodoroReports(() => setIsPomodoroReportsOpen(true)), [])
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('appearance')
   const [appUpdateState, setAppUpdateState] = useState<AppUpdateState | null>(null)
   const [isUpdateBannerDismissed, setIsUpdateBannerDismissed] = useState(false)
@@ -1614,7 +1607,6 @@ export function App(): React.ReactElement {
             onTitleFocusHandled={() => setPendingTitleFocus(null)}
             hasLeftFloatingToggle={false}
             hasRightFloatingToggle={!hasIntegratedTitleBar && canShowRightSidebar}
-            pomodoroControl={startup ? null : <PomodoroBar context={pomodoroContext} />}
             audioNavigation={audioNavigation}
             onAudioNavigationHandled={handleAudioNavigationHandled}
           />
@@ -1647,7 +1639,6 @@ export function App(): React.ReactElement {
       </div>
 
       {/* Modals */}
-      {isPomodoroReportsOpen && <PomodoroReports onClose={() => setIsPomodoroReportsOpen(false)} />}
       <SettingsModal
         isOpen={isSettingsOpen}
         settings={settings}

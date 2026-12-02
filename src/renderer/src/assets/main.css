@@ -43,13 +43,6 @@
   max-width: 100%;
 }
 
-.pomodoro-charts {
-  --pomodoro-chart-completed: var(--accent-color);
-  --pomodoro-chart-interrupted: color-mix(in srgb, var(--accent-color) 45%, var(--text-primary));
-  --pomodoro-chart-short: var(--text-secondary);
-  --pomodoro-chart-long: var(--text-muted);
-}
-
 .editor-status-bar { container-type: inline-size; }
 @container (max-width: 520px) {
   .editor-status-secondary { display: none; }

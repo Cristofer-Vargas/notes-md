@@ -28,7 +28,7 @@ O **Notes-MD** nasceu da busca pelo equilíbrio entre praticidade visual e propr
 1. **Edição visual imediata (WYSIWYG)**: formate títulos, tabelas, checklists, blocos de código, diagramas Mermaid e marcações sem precisar decorar sintaxe ou manter duas janelas lado a lado para pré-visualização.
 2. **Privacidade e liberdade do Markdown puro**: todas as notas são arquivos `.md` padrão salvos localmente em uma pasta do seu computador (o seu *Vault*). Sem nuvem proprietária, sem banco de dados fechado e sem aprisionamento de conteúdo.
 3. **Conhecimento conectado (estilo Obsidian & Zettelkasten)**: links `[[Nome da Nota]]`, painel de referências reversas (*Backlinks*), pré-visualização instantânea com `Ctrl + Hover`, sumário interativo que acompanha o cursor e busca global no cofre.
-4. **Espaço de trabalho flexível e foco**: painéis divididos estilo VS Code (lado a lado ou empilhados) com arraste de abas, observações laterais por nota e Pomodoro integrado com estatísticas e progressão.
+4. **Espaço de trabalho flexível** com painéis lado a lado ou empilhados, arraste de abas e observações laterais por nota.
 
 > [!NOTE]
 > **Declaração de Uso e Escopo Atual**:
@@ -101,9 +101,7 @@ Para apenas usar o aplicativo sem compilar o código-fonte, baixe os artefatos o
   - **Quick Switcher (`Ctrl+P`)** com autocompletar de pastas/notas e criação instantânea no cofre.
   - **Pesquisa no Cofre (`Ctrl+Shift+F`)** para buscar palavras em títulos e no conteúdo completo das notas.
   - **Observações Laterais (Side Notes)** ancoradas a trechos da nota para comentários e anotações paralelas sem poluir o texto principal.
-- ⏱️ **Pomodoro, Gamificação & Modo Zen**:
-  - Timer Pomodoro integrado (com janela flutuante fixável e janela de relatórios) com histórico de sessões, estatísticas, sons de notificação, progresso infinito de XP/conquistas e constelação visual.
-  - **Modo Zen (`F11`)** para ocultar barras laterais e escrever sem distrações.
+- **Modo Zen (`F11`)** para ocultar barras laterais e escrever sem distrações.
 - 📁 **Explorador de Arquivos com Lixeira Segura**:
   - Reorganização por arraste e solte na árvore, navegação por teclado, menu de cofres recentes e clique com o botão do meio do mouse para abrir notas em nova guia.
   - Visualizador de imagens integrado (`.png`, `.jpg`, `.svg`, etc.) com suporte a janela dedicada.

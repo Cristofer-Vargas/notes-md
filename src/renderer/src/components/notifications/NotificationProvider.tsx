@@ -1,7 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Bell, X } from 'lucide-react'
 import { IconButton } from '../ui'
-import { pomodoroRewardNotification, type NotificationContent } from './pomodoroNotifications'
+
+interface NotificationContent {
+  title: string
+  message: string
+}
 
 type Notification = NotificationContent & { id: number; duration: number }
 type Notify = (notification: NotificationContent & { duration?: number }) => void
@@ -32,9 +36,5 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setItems((current) => [item, ...current].slice(0, 5))
   }, [])
   const dismiss = useCallback((id: number) => setItems((current) => current.filter((item) => item.id !== id)), [])
-  useEffect(() => window.electronAPI.onPomodoroReward((reward, level) => {
-    const notification = pomodoroRewardNotification(reward, level)
-    if (notification) notify(notification)
-  }), [notify])
   return <NotificationContext.Provider value={notify}>{children}<div aria-label="Notificações" className="pointer-events-none fixed bottom-4 right-4 z-[9999] flex max-h-[calc(100vh-2rem)] w-[min(24rem,calc(100vw-2rem))] flex-col-reverse gap-2 overflow-y-auto">{items.map((item) => <NotificationItem key={item.id} item={item} dismiss={dismiss} />)}</div></NotificationContext.Provider>
 }

@@ -27,7 +27,7 @@ flowchart LR
         UI["Interface Gráfica (React 18)"]
         EDITOR["Editor de Texto (TipTap WYSIWYG + Markdown)"]
         THEME["Estilos e Temas (Tailwind CSS)"]
-        WINDOWS["Janelas Auxiliares (Configurações, Pomodoro, Imagens)"]
+        WINDOWS["Janelas Auxiliares (Configurações e Imagens)"]
     end
 
     subgraph GARCOM["🤵 Garçom de Confiança (Ponte Segura / Preload API)"]
@@ -37,7 +37,7 @@ flowchart LR
     subgraph COZINHA["👨‍🍳 Cozinha e Despensa (Processo Principal / Main Node.js)"]
         FS["Leitor e Gravador (.md, imagens e áudio MP3)"]
         WATCHER["Sentinela de Mudanças no Disco (Watcher)"]
-        SERVICES["Serviços (Pomodoro, Side Notes, Ortografia, Fontes, Discord RPC, Updates)"]
+        SERVICES["Serviços (Observações, Ortografia, Fontes, Discord RPC, Atualizações)"]
         TRASH["Lixeira do Sistema Operacional"]
     end
 
@@ -47,12 +47,12 @@ flowchart LR
 ```
 
 1. **O Salão (Processo Visual / Renderer)**:
-   - É a parte visível onde você interage. É construída com **React 18** e **Tailwind CSS**, incluindo a janela principal e janelas auxiliares independentes (Configurações, Pomodoro flutuante/relatórios e Visualizador de Imagens).
+   - É a parte visível onde você interage. É construída com **React 18** e **Tailwind CSS** e inclui a janela principal, as Configurações e o Visualizador de Imagens.
    - Aqui vivem a digitação, a barra de ferramentas, o gravador e player de áudio, os temas (Dracula, Claro, Sépia) e os menus.
    - **Regra de Segurança**: Por segurança, o salão não tem permissão para mexer diretamente nos arquivos do sistema nem abrir os armários do computador.
 2. **A Cozinha (Processo Principal / Main com Node.js)**:
    - Fica nos bastidores do seu computador (`src/main/`).
-   - É quem tem a chave do disco rígido para ler e gravar notas `.md`, imagens e áudios em `.notes-md/audio/`, renomear/mover pastas, listar fontes do sistema, gerenciar o Pomodoro e as Observações laterais, executar o corretor ortográfico, conectar ao Discord Rich Presence, verificar atualizações no GitHub Releases (`electron-updater`) e enviar itens excluídos para a lixeira do sistema.
+   - Lê e grava notas `.md`, imagens e áudios, renomeia e move pastas, lista fontes do sistema, gerencia observações laterais e executa o corretor ortográfico. Também conecta ao Discord Rich Presence, verifica atualizações no GitHub Releases (`electron-updater`) e envia itens excluídos para a lixeira do sistema.
    - Além disso, o módulo `runtimeEnv.ts` isola automaticamente o perfil (`userData`) e o cofre padrão do modo desenvolvimento (`npm run dev`) para não interferir na versão estável instalada.
 3. **O Garçom de Confiança (Preload & ContextBridge)**:
    - É a ponte segura (`src/preload/`) que conecta o Salão à Cozinha via `window.electronAPI`.

@@ -152,7 +152,7 @@ import { Search } from 'lucide-react'
 
 ### 5. `Switch`, `SelectMenu`, `BlockStyleSelect`, `SelectionButton` e `RangeInput`
 Além dos controles básicos, a pasta `src/renderer/src/components/ui/` reúne os demais primitivos compartilhados pela interface:
-- **`Switch`**: alternador booleano acessível (`role="switch"`, `aria-checked`, `label`) usado nas Configurações e no Pomodoro.
+- **`Switch`** é um alternador booleano acessível (`role="switch"`, `aria-checked`, `label`) usado nas Configurações.
 - **`SelectMenu` e `BlockStyleSelect`**: seletores em portal com posicionamento automático (acima ou abaixo do botão) e navegação completa por teclado.
 - **`SelectionButton`**: botão base para cartões selecionáveis, itens de lista/árvore e botões da barra de ferramentas do editor, com foco visível padronizado.
 - **`RangeInput`**: controle deslizante estilizado com a cor de destaque do tema (`--accent-color`) para ajustes como tamanho da fonte e espaçamentos.

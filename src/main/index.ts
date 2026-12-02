@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain, dialog, session, powerMonitor, Notification, systemPreferences } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, session, powerMonitor, systemPreferences } from 'electron'
 import { join } from 'path'
 import { existsSync } from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -30,9 +30,7 @@ import {
   resolveRuntimeConfig
 } from './runtimeEnv'
 import { AppUpdateService } from './updateService'
-import { PomodoroService } from './pomodoroService'
 import { listSystemFonts } from './fontService'
-import type { PomodoroAction, PomodoroContext, PomodoroDebugAction, PomodoroNote, PomodoroSettings } from '../shared/pomodoro'
 import type {
   DiscordPresenceContext,
   DiscordPresenceSettings,
@@ -63,9 +61,6 @@ let primaryWindow: BrowserWindow | null = null
 let vaultWatcher: VaultWatcher | null = null
 let discordPresenceService: DiscordPresenceService | null = null
 let appUpdateService: AppUpdateService | null = null
-let pomodoroService: PomodoroService | null = null
-let pomodoroWindow: BrowserWindow | null = null
-let pomodoroContext: PomodoroContext = { vaultPath: '', vaultName: '', activePath: null, notes: [] }
 
 const hasStableLock = !app.isPackaged || app.requestSingleInstanceLock()
 if (!hasStableLock) {
@@ -146,7 +141,6 @@ function createWindow(): void {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
-      autoplayPolicy: 'no-user-gesture-required',
       spellcheck: true
     }
   })
@@ -225,7 +219,6 @@ function createWindow(): void {
   })
 
   mainWindow.on('closed', () => {
-    pomodoroService?.shutdown()
     if (primaryWindow === mainWindow) {
       primaryWindow = null
     }
@@ -251,16 +244,6 @@ function loadWindowRoute(win: BrowserWindow, routeWithHash: string): void {
       console.error('[Notes MD] Falha ao carregar a interface:', error)
     }
   })
-}
-
-function openPomodoroWindow(): void {
-  if (pomodoroWindow && !pomodoroWindow.isDestroyed()) { pomodoroWindow.show(); pomodoroWindow.focus(); return }
-  const win = new BrowserWindow({ icon: getAppIcon(), width: 420, height: 650, minWidth: 340, minHeight: 420, show: false, autoHideMenuBar: true, title: 'Pomodoro — Notes MD', webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false } })
-  pomodoroWindow = win
-  applyWindowEnvironmentTitle(win)
-  win.on('ready-to-show', () => win.show())
-  win.on('closed', () => { if (pomodoroWindow === win) pomodoroWindow = null })
-  loadWindowRoute(win, '#/pomodoro')
 }
 
 let settingsWindow: BrowserWindow | null = null
@@ -362,52 +345,6 @@ app.whenReady().then(() => {
     currentVersion: app.getVersion(),
     onStateChange: broadcastAppUpdateState
   })
-
-  const getPomodoroService = (): PomodoroService => {
-    if (pomodoroService) return pomodoroService
-    let lastRewardId: string | null = null
-    pomodoroService = new PomodoroService(join(app.getPath('userData'), 'pomodoro.json'), (state) => {
-      const reward = state.progress.lastReward
-      const isNewReward = Boolean(reward && reward.sessionId !== lastRewardId)
-      if (isNewReward && reward) lastRewardId = reward.sessionId
-      for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) {
-        win.webContents.send('pomodoro:state', state)
-        if (isNewReward && reward) win.webContents.send('pomodoro:reward', reward, state.progress.level)
-      }
-    }, (phase) => {
-      if (Notification.isSupported()) new Notification({ title: 'Pomodoro — Notes MD', body: phase === 'focus' ? 'Foco concluído. Hora de uma pausa.' : 'Pausa concluída. Pronto para voltar ao foco.', silent: true }).show()
-    }, Date.now, () => {
-      if (primaryWindow && !primaryWindow.isDestroyed()) primaryWindow.webContents.send('pomodoro:sound', 'complete')
-    })
-    return pomodoroService
-  }
-  powerMonitor.on('suspend', () => { if (pomodoroService?.getState().status === 'running') pomodoroService.action('pause', undefined, undefined, 'suspend') })
-  ipcMain.handle('pomodoro:get', () => getPomodoroService().getState())
-  ipcMain.handle('pomodoro:history', () => getPomodoroService().getHistory())
-  ipcMain.handle('pomodoro:delete-history', (_event, from: number, to: number) => getPomodoroService().deleteHistory(from, to))
-  ipcMain.handle('pomodoro:show-reports', () => { if (primaryWindow && !primaryWindow.isDestroyed()) { if (primaryWindow.isMinimized()) primaryWindow.restore(); primaryWindow.show(); primaryWindow.focus(); primaryWindow.webContents.send('pomodoro:show-reports') } })
-  ipcMain.handle('pomodoro:get-context', () => pomodoroContext)
-  ipcMain.handle('pomodoro:set-context', (_event, context: PomodoroContext) => { pomodoroContext = context; if (pomodoroWindow && !pomodoroWindow.isDestroyed()) pomodoroWindow.webContents.send('pomodoro:context', context) })
-  ipcMain.handle('pomodoro:action', (_event, action: PomodoroAction, note?: PomodoroNote | null) => {
-    const service = getPomodoroService()
-    const before = service.getState()
-    const after = service.action(action, note, pomodoroContext)
-    if (before && after && after.settings.sound && primaryWindow && !primaryWindow.isDestroyed()) {
-      if ((action === 'start' || action === 'resume') && before.status !== 'running' && after.status === 'running') {
-        primaryWindow.webContents.send('pomodoro:sound', after.phase === 'focus' ? 'focus' : 'break')
-      } else if (action === 'pause' && before.status === 'running' && after.status === 'paused') {
-        primaryWindow.webContents.send('pomodoro:sound', 'pause')
-      }
-    }
-    return after
-  })
-  ipcMain.handle('pomodoro:configure', (_event, settings: Partial<PomodoroSettings>) => getPomodoroService().configure(settings))
-  if (!app.isPackaged && runtimeConfig.environment === 'dev') ipcMain.handle('pomodoro:debug', (_event, action: PomodoroDebugAction) => {
-    if (app.isPackaged || runtimeConfig.environment !== 'dev') throw new Error('Controles de teste indisponíveis.')
-    return getPomodoroService().debug(action, pomodoroContext)
-  })
-  ipcMain.handle('pomodoro:open-window', () => openPomodoroWindow())
-  ipcMain.handle('pomodoro:always-on-top', (event, enabled: boolean) => { BrowserWindow.fromWebContents(event.sender)?.setAlwaysOnTop(Boolean(enabled)) })
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
@@ -513,7 +450,6 @@ app.whenReady().then(() => {
     async (_event, vaultPath: string, oldRelativePath: string, newName: string) => {
       const renamed = await renameVaultEntry(vaultPath, oldRelativePath, newName)
       try { await remapSideNotePaths(vaultPath, oldRelativePath, renamed.newRelativePath); notifySideNotes(vaultPath) } catch { dialog.showErrorBox('Notas laterais', 'O arquivo foi renomeado, mas não foi possível atualizar todas as notas laterais. Verifique seus vínculos.') }
-      getPomodoroService().rename(vaultPath, oldRelativePath, renamed.newRelativePath)
       vaultWatcher?.scheduleCheck(60)
       return renamed
     }
@@ -529,7 +465,6 @@ app.whenReady().then(() => {
     ) => {
       const moved = await moveVaultEntry(vaultPath, oldRelativePath, newParentFolderRelativePath)
       try { await remapSideNotePaths(vaultPath, oldRelativePath, moved.newRelativePath); notifySideNotes(vaultPath) } catch { dialog.showErrorBox('Notas laterais', 'O arquivo foi movido, mas não foi possível atualizar todas as notas laterais. Verifique seus vínculos.') }
-      getPomodoroService().rename(vaultPath, oldRelativePath, moved.newRelativePath)
       vaultWatcher?.scheduleCheck(40)
       return moved
     }
@@ -778,7 +713,6 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
-  pomodoroService?.shutdown()
   appUpdateService?.stopAutoCheck()
   void discordPresenceService?.shutdown()
 })

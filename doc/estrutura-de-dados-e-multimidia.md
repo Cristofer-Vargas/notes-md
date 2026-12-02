@@ -17,7 +17,6 @@ Os dados precisam continuar acessíveis fora do aplicativo sempre que isso fizer
 - As gravações são salvas em `.notes-md/audio/` e referenciadas no Markdown por um bloco HTML de áudio (`<div data-vault-audio="...">`); o arquivo binário permanece separado do texto.
 - O painel lateral direito conta com a aba **Áudios** (`AudioLibraryPanel`), permitindo listar e pesquisar gravações referenciadas na nota atual ou em todo o cofre, saltar diretamente para o player na nota e remover o vínculo da nota sem apagar o arquivo do disco.
 - Preferências, estado de interface e cofres recentes são mantidos no armazenamento local do aplicativo, incluindo `localStorage`.
-- O Pomodoro mantém configuração, sessão, histórico e progresso em arquivos JSON no perfil local do aplicativo.
 - As observações laterais (*Side Notes*) ficam persistidas por cofre pelo processo principal (`sideNotesService.ts`) com âncoras no texto das notas.
 - O índice de notas e conexões é calculado em memória para uso do app; não há atualmente um banco de dados único que seja a fonte das notas.
 - Ainda não há biblioteca unificada para outros tipos de mídia (como imagens e vídeos), transcrição, importação de áudio externo ou organização avançada por pastas/categorias de gravações.
@@ -59,8 +58,7 @@ Um banco local pode ser útil para relacionar uma mídia a várias notas, encont
 - dimensões e dados de miniaturas de imagens;
 - origem e URL de vídeos ou embeds externos, título e metadados de apresentação;
 - estado de transcrição, somente quando esse recurso futuro for definido;
-- fila de sincronização, conflitos e informações de disponibilidade offline, se necessário;
-- dados estruturados de relatórios e recursos que hoje usam JSON, após uma migração planejada.
+- fila de sincronização, conflitos e informações de disponibilidade offline, se necessário.
 
 O banco deve ser reconstruível a partir dos arquivos e das referências sempre que possível. Caminhos relativos evitam depender do local absoluto do cofre. Áudios, imagens e vídeos locais ficam como arquivos binários, não como grandes blocos dentro do banco. A nota Markdown continua sendo a fonte do texto e das referências que o usuário escreveu; o banco complementa isso com relações e metadados para navegação e organização.
 
@@ -75,7 +73,6 @@ O banco deve ser reconstruível a partir dos arquivos e das referências sempre 
 | URL e dados de apresentação de embed externo | Referência no Markdown e metadados no banco/cache | URL e referência na nota |
 | Índice de busca, dimensões, duração e miniaturas | Banco local ou cache | Recalculável pelos arquivos quando possível |
 | Tema, atalhos e preferências da interface | Perfil local do aplicativo | Configuração local; pode ser exportada e importada pelo usuário |
-| Histórico de Pomodoro e progresso | Atualmente arquivos JSON no perfil local | JSON atual; banco pode ser avaliado depois |
 | Transcrição, se adicionada no futuro | Arquivo de texto associado ou campo no Markdown; catálogo guarda estado e vínculo | Formato portátil a definir |
 
 ## Experiência de áudio integrada às notas
@@ -127,8 +124,6 @@ Há uma distinção importante no funcionamento atual: preferências do aplicati
 Exportação e importação de personalizações entre instalações ficam fora do foco atual e serão retomadas depois da implementação de áudio.
 
 Quando esse tema for retomado, será necessário decidir quais preferências portáveis incluir e como excluir estado específico do dispositivo, como posição e tamanho de janelas, caminhos absolutos, cofres recentes e estado de sessões em andamento.
-
-O histórico e as configurações do Pomodoro também ficam atualmente no perfil local. Exportar/importar esses dados pode ser uma opção separada, pois envolvem histórico pessoal e estado que podem exigir regras próprias de mesclagem.
 
 O suporte futuro para Android deve distinguir arquivos disponíveis no dispositivo dos arquivos apenas na nuvem, permitir trabalho offline e tratar conflitos de edição.
 

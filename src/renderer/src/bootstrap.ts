@@ -5,7 +5,7 @@ document.documentElement.dataset.theme = theme
 document.documentElement.dataset.accent = accent
 
 const splash = document.getElementById('startup-placeholder')
-const auxiliaryWindow = /^#\/?(?:image-viewer|settings|pomodoro)/.test(window.location.hash)
+const auxiliaryWindow = /^#\/?(?:image-viewer|settings)/.test(window.location.hash)
 if (auxiliaryWindow) splash?.setAttribute('hidden', '')
 
 let started = false

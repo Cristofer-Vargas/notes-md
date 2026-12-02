@@ -101,7 +101,6 @@ interface MarkdownEditorProps {
   onToggleZenMode: () => void
   onOpenHelpModal: () => void
   toolbarDividerSide?: 'left' | 'right'
-  pomodoroControl?: React.ReactNode
   audioNavigationTarget?: VaultAudioNavigationTarget | null
   onAudioNavigationHandled?: (requestId: number) => void
 }
@@ -176,7 +175,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   onToggleZenMode,
   onOpenHelpModal,
   toolbarDividerSide,
-  pomodoroControl,
   audioNavigationTarget,
   onAudioNavigationHandled
 }) => {
@@ -2287,7 +2285,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
             <Clock className="w-3 h-3" />~{readingTimeMin} min de leitura
           </span>
           <span className="font-medium text-content-primary">{wordCount} palavras</span>
-          {pomodoroControl}
         </div>
       </div>
     </div>

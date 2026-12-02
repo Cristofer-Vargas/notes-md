@@ -69,7 +69,6 @@ interface EditorPaneViewProps {
   onOpenQuickSwitcher: () => void
   hasLeftFloatingToggle?: boolean
   hasRightFloatingToggle?: boolean
-  pomodoroControl?: React.ReactNode
   audioNavigationTarget?: VaultAudioNavigationTarget | null
   onAudioNavigationHandled?: (requestId: number) => void
 }
@@ -108,7 +107,6 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   onOpenQuickSwitcher,
   hasLeftFloatingToggle,
   hasRightFloatingToggle,
-  pomodoroControl,
   audioNavigationTarget,
   onAudioNavigationHandled
 }) => {
@@ -533,7 +531,6 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
             onToggleZenMode={onToggleZenMode}
             onOpenHelpModal={onOpenHelpModal}
             toolbarDividerSide={hasLeftSplitDivider ? 'left' : hasRightSplitDivider ? 'right' : undefined}
-            pomodoroControl={pomodoroControl}
             audioNavigationTarget={audioNavigationTarget}
             onAudioNavigationHandled={onAudioNavigationHandled}
           />
@@ -597,8 +594,6 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
             </div>
           </div>
         )}
-
-        {!activeNote && pomodoroControl && <div className="flex h-7 shrink-0 items-center justify-end border-t border-surface-border bg-surface-bg px-4">{pomodoroControl}</div>}
 
         {/* Dynamic Drag-and-Drop Drop Zone Overlays */}
         {dropZone === 'right' && (

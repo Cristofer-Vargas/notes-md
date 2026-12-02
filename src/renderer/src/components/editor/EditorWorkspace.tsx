@@ -49,7 +49,6 @@ interface EditorWorkspaceProps {
   onTitleFocusHandled: () => void
   hasLeftFloatingToggle?: boolean
   hasRightFloatingToggle?: boolean
-  pomodoroControl: React.ReactNode
   audioNavigation?: { target: VaultAudioNavigationTarget; paneId: 'pane-1' | 'pane-2' } | null
   onAudioNavigationHandled?: (requestId: number) => void
 }
@@ -88,7 +87,6 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   onTitleFocusHandled,
   hasLeftFloatingToggle,
   hasRightFloatingToggle,
-  pomodoroControl,
   audioNavigation,
   onAudioNavigationHandled
 }) => {
@@ -563,7 +561,6 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           onOpenQuickSwitcher={onOpenQuickSwitcher}
           hasLeftFloatingToggle={hasLeftFloatingToggle}
           hasRightFloatingToggle={isSplitActive && splitLayout === 'horizontal' ? false : hasRightFloatingToggle}
-          pomodoroControl={!isSplitActive ? pomodoroControl : null}
           audioNavigationTarget={audioNavigation?.paneId === 'pane-1' ? audioNavigation.target : null}
           onAudioNavigationHandled={onAudioNavigationHandled}
         />
@@ -629,7 +626,6 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             onOpenQuickSwitcher={onOpenQuickSwitcher}
             hasLeftFloatingToggle={false}
             hasRightFloatingToggle={splitLayout === 'horizontal' ? hasRightFloatingToggle : false}
-            pomodoroControl={pomodoroControl}
             audioNavigationTarget={audioNavigation?.paneId === 'pane-2' ? audioNavigation.target : null}
             onAudioNavigationHandled={onAudioNavigationHandled}
           />

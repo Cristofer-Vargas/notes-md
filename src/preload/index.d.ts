@@ -5,7 +5,6 @@ import type {
 } from '../shared/discordPresence'
 import type { AppRuntimeInfo, AppUpdateState } from '../shared/appUpdate'
 import type { SideNote } from '../shared/sideNotes'
-import type { PomodoroAction, PomodoroContext, PomodoroDebugAction, PomodoroNote, PomodoroReward, PomodoroSession, PomodoroSettings, PomodoroSound, PomodoroState } from '../shared/pomodoro'
 
 export interface VaultFileEntry {
   name: string
@@ -40,22 +39,6 @@ export interface ElectronAPI {
   updateSideNote: (vaultPath: string, note: SideNote) => Promise<SideNote>
   deleteSideNote: (vaultPath: string, id: string) => Promise<void>
   onSideNotesChanged: (callback: (vaultPath: string) => void) => () => void
-  getPomodoro: () => Promise<PomodoroState>
-  getPomodoroHistory: () => Promise<PomodoroSession[]>
-  deletePomodoroHistory: (from: number, to: number) => Promise<number>
-  openPomodoroReports: () => Promise<void>
-  onOpenPomodoroReports: (callback: () => void) => () => void
-  getPomodoroContext: () => Promise<PomodoroContext>
-  setPomodoroContext: (context: PomodoroContext) => Promise<void>
-  onPomodoroContext: (callback: (context: PomodoroContext) => void) => () => void
-  pomodoroAction: (action: PomodoroAction, note?: PomodoroNote | null) => Promise<PomodoroState>
-  configurePomodoro: (settings: Partial<PomodoroSettings>) => Promise<PomodoroState>
-  debugPomodoro: (action: PomodoroDebugAction) => Promise<PomodoroState>
-  openPomodoroWindow: () => Promise<void>
-  setPomodoroAlwaysOnTop: (enabled: boolean) => Promise<void>
-  onPomodoroState: (callback: (state: PomodoroState) => void) => () => void
-  onPomodoroSound: (callback: (sound: PomodoroSound) => void) => () => void
-  onPomodoroReward: (callback: (reward: PomodoroReward, level: number) => void) => () => void
   getDefaultVault: () => Promise<VaultSnapshot>
   selectVaultFolder: () => Promise<VaultSnapshot | null>
   loadVault: (vaultPath: string) => Promise<VaultSnapshot>
