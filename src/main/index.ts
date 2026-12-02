@@ -20,10 +20,7 @@ import {
   VaultWatcher
 } from './vaultService'
 import { loadWindowState, trackWindowState } from './windowState'
-import {
-  getEnhancedSpellSuggestions,
-  warmSpellCheckers
-} from './spellcheckService'
+import { getEnhancedSpellSuggestions } from './spellcheckService'
 import { DiscordPresenceService } from './discordPresenceService'
 import { createSideNote, listSideNotes, updateSideNote, remapSideNotePaths, getSideNoteFilePath } from './sideNotesService'
 import type { SideNote } from '../shared/sideNotes'
@@ -161,12 +158,6 @@ function createWindow(): void {
     appUpdateService?.maybeCheckOnFocus()
   })
 
-  try {
-    mainWindow.webContents.session.setSpellCheckerLanguages(['pt-BR', 'en-US'])
-  } catch (err) {
-    console.warn('Falha ao definir idiomas do corretor no startup:', err)
-  }
-
   // Transmit native spellchecker corrections and dictionary suggestions to custom editor context menu
   mainWindow.webContents.on('context-menu', (_event, params) => {
     const misspelledWord = params.misspelledWord || ''
@@ -198,17 +189,13 @@ function createWindow(): void {
   trackWindowState(mainWindow, windowStatePath)
 
   const showMainWindow = (): void => {
+    if (mainWindow.isDestroyed() || mainWindow.isVisible() || mainWindow.isMinimized()) return
     if (savedWindowState.isMaximized) {
       mainWindow.maximize()
     }
     mainWindow.show()
   }
-  const warmMainSpellCheckers = (): void => {
-    warmSpellCheckers(mainWindow.webContents.session.getSpellCheckerLanguages())
-  }
-
   if (devRendererUrl) {
-    mainWindow.webContents.once('did-finish-load', warmMainSpellCheckers)
     mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
       console.error('[Notes MD DEV] Falha ao carregar a integração da janela:', preloadPath, error)
     })
@@ -221,10 +208,10 @@ function createWindow(): void {
       if (level === 3) console.error(`[Notes MD DEV] ${message} (${source}:${line})`)
     })
   } else {
-    mainWindow.once('ready-to-show', () => {
-      showMainWindow()
-      warmMainSpellCheckers()
-    })
+    // Show the static splash on first paint, even if the editor bundle is not ready.
+    const showFallback = setTimeout(showMainWindow, 500)
+    mainWindow.once('ready-to-show', showMainWindow)
+    mainWindow.once('closed', () => clearTimeout(showFallback))
   }
 
   // Whenever the user returns to the app from Windows Explorer or another editor, verify immediately
@@ -249,8 +236,8 @@ function createWindow(): void {
     }
   })
 
-  // The Vite page can load without producing a first paint while hidden.
-  if (devRendererUrl) showMainWindow()
+  // Show the Windows frame while Chromium paints the lightweight startup page.
+  if (devRendererUrl || process.platform === 'win32') showMainWindow()
   loadWindowRoute(mainWindow, '')
 }
 
@@ -376,30 +363,35 @@ app.whenReady().then(() => {
     onStateChange: broadcastAppUpdateState
   })
 
-  let lastRewardId: string | null = null
-  pomodoroService = new PomodoroService(join(app.getPath('userData'), 'pomodoro.json'), (state) => {
-    const reward = state.progress.lastReward
-    const isNewReward = Boolean(reward && reward.sessionId !== lastRewardId)
-    if (isNewReward && reward) lastRewardId = reward.sessionId
-    for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) {
-      win.webContents.send('pomodoro:state', state)
-      if (isNewReward && reward) win.webContents.send('pomodoro:reward', reward, state.progress.level)
-    }
-  }, (phase) => {
-    if (Notification.isSupported()) new Notification({ title: 'Pomodoro — Notes MD', body: phase === 'focus' ? 'Foco concluído. Hora de uma pausa.' : 'Pausa concluída. Pronto para voltar ao foco.', silent: true }).show()
-  }, Date.now, () => {
-    if (primaryWindow && !primaryWindow.isDestroyed()) primaryWindow.webContents.send('pomodoro:sound', 'complete')
-  })
+  const getPomodoroService = (): PomodoroService => {
+    if (pomodoroService) return pomodoroService
+    let lastRewardId: string | null = null
+    pomodoroService = new PomodoroService(join(app.getPath('userData'), 'pomodoro.json'), (state) => {
+      const reward = state.progress.lastReward
+      const isNewReward = Boolean(reward && reward.sessionId !== lastRewardId)
+      if (isNewReward && reward) lastRewardId = reward.sessionId
+      for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) {
+        win.webContents.send('pomodoro:state', state)
+        if (isNewReward && reward) win.webContents.send('pomodoro:reward', reward, state.progress.level)
+      }
+    }, (phase) => {
+      if (Notification.isSupported()) new Notification({ title: 'Pomodoro — Notes MD', body: phase === 'focus' ? 'Foco concluído. Hora de uma pausa.' : 'Pausa concluída. Pronto para voltar ao foco.', silent: true }).show()
+    }, Date.now, () => {
+      if (primaryWindow && !primaryWindow.isDestroyed()) primaryWindow.webContents.send('pomodoro:sound', 'complete')
+    })
+    return pomodoroService
+  }
   powerMonitor.on('suspend', () => { if (pomodoroService?.getState().status === 'running') pomodoroService.action('pause', undefined, undefined, 'suspend') })
-  ipcMain.handle('pomodoro:get', () => pomodoroService?.getState())
-  ipcMain.handle('pomodoro:history', () => pomodoroService?.getHistory() ?? [])
-  ipcMain.handle('pomodoro:delete-history', (_event, from: number, to: number) => pomodoroService?.deleteHistory(from, to) ?? 0)
+  ipcMain.handle('pomodoro:get', () => getPomodoroService().getState())
+  ipcMain.handle('pomodoro:history', () => getPomodoroService().getHistory())
+  ipcMain.handle('pomodoro:delete-history', (_event, from: number, to: number) => getPomodoroService().deleteHistory(from, to))
   ipcMain.handle('pomodoro:show-reports', () => { if (primaryWindow && !primaryWindow.isDestroyed()) { if (primaryWindow.isMinimized()) primaryWindow.restore(); primaryWindow.show(); primaryWindow.focus(); primaryWindow.webContents.send('pomodoro:show-reports') } })
   ipcMain.handle('pomodoro:get-context', () => pomodoroContext)
   ipcMain.handle('pomodoro:set-context', (_event, context: PomodoroContext) => { pomodoroContext = context; if (pomodoroWindow && !pomodoroWindow.isDestroyed()) pomodoroWindow.webContents.send('pomodoro:context', context) })
   ipcMain.handle('pomodoro:action', (_event, action: PomodoroAction, note?: PomodoroNote | null) => {
-    const before = pomodoroService?.getState()
-    const after = pomodoroService?.action(action, note, pomodoroContext)
+    const service = getPomodoroService()
+    const before = service.getState()
+    const after = service.action(action, note, pomodoroContext)
     if (before && after && after.settings.sound && primaryWindow && !primaryWindow.isDestroyed()) {
       if ((action === 'start' || action === 'resume') && before.status !== 'running' && after.status === 'running') {
         primaryWindow.webContents.send('pomodoro:sound', after.phase === 'focus' ? 'focus' : 'break')
@@ -409,10 +401,10 @@ app.whenReady().then(() => {
     }
     return after
   })
-  ipcMain.handle('pomodoro:configure', (_event, settings: Partial<PomodoroSettings>) => pomodoroService?.configure(settings))
+  ipcMain.handle('pomodoro:configure', (_event, settings: Partial<PomodoroSettings>) => getPomodoroService().configure(settings))
   if (!app.isPackaged && runtimeConfig.environment === 'dev') ipcMain.handle('pomodoro:debug', (_event, action: PomodoroDebugAction) => {
-    if (app.isPackaged || runtimeConfig.environment !== 'dev' || !pomodoroService) throw new Error('Controles de teste indisponíveis.')
-    return pomodoroService.debug(action, pomodoroContext)
+    if (app.isPackaged || runtimeConfig.environment !== 'dev') throw new Error('Controles de teste indisponíveis.')
+    return getPomodoroService().debug(action, pomodoroContext)
   })
   ipcMain.handle('pomodoro:open-window', () => openPomodoroWindow())
   ipcMain.handle('pomodoro:always-on-top', (event, enabled: boolean) => { BrowserWindow.fromWebContents(event.sender)?.setAlwaysOnTop(Boolean(enabled)) })
@@ -521,7 +513,7 @@ app.whenReady().then(() => {
     async (_event, vaultPath: string, oldRelativePath: string, newName: string) => {
       const renamed = await renameVaultEntry(vaultPath, oldRelativePath, newName)
       try { await remapSideNotePaths(vaultPath, oldRelativePath, renamed.newRelativePath); notifySideNotes(vaultPath) } catch { dialog.showErrorBox('Notas laterais', 'O arquivo foi renomeado, mas não foi possível atualizar todas as notas laterais. Verifique seus vínculos.') }
-      pomodoroService?.rename(vaultPath, oldRelativePath, renamed.newRelativePath)
+      getPomodoroService().rename(vaultPath, oldRelativePath, renamed.newRelativePath)
       vaultWatcher?.scheduleCheck(60)
       return renamed
     }
@@ -537,7 +529,7 @@ app.whenReady().then(() => {
     ) => {
       const moved = await moveVaultEntry(vaultPath, oldRelativePath, newParentFolderRelativePath)
       try { await remapSideNotePaths(vaultPath, oldRelativePath, moved.newRelativePath); notifySideNotes(vaultPath) } catch { dialog.showErrorBox('Notas laterais', 'O arquivo foi movido, mas não foi possível atualizar todas as notas laterais. Verifique seus vínculos.') }
-      pomodoroService?.rename(vaultPath, oldRelativePath, moved.newRelativePath)
+      getPomodoroService().rename(vaultPath, oldRelativePath, moved.newRelativePath)
       vaultWatcher?.scheduleCheck(40)
       return moved
     }
@@ -763,14 +755,6 @@ app.whenReady().then(() => {
   ipcMain.handle('app-update:install', async () => {
     return appUpdateService?.installUpdate() ?? false
   })
-
-  // Initialize native spellchecker with Portuguese (Brazil) and English (US) simultaneously by default
-  try {
-    session.defaultSession.setSpellCheckerLanguages(['pt-BR', 'en-US'])
-    session.defaultSession.setSpellCheckerEnabled(true)
-  } catch {
-    // fallback if OS spellchecker provider is warming up
-  }
 
   createWindow()
 

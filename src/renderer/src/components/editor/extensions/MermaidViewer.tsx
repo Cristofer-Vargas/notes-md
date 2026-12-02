@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react'
-import mermaid from 'mermaid'
 import { cacheMermaid, getCachedMermaid } from './mermaidRenderCache'
 import { Button, IconButton } from '../../ui'
 import {
@@ -103,6 +102,8 @@ export const MermaidViewer: React.FC<MermaidViewerProps> = ({
 
     renderTimeoutRef.current = window.setTimeout(async () => {
       try {
+        const { default: mermaid } = await import('mermaid')
+        if (cancelled) return
         const currentTheme = theme || documentTheme
         const isDark = currentTheme === 'dark'
 

@@ -84,17 +84,6 @@ function rememberSuggestions(cacheKey: string, suggestions: string[]): void {
 }
 
 /**
- * Loads the default offline dictionaries before the first context-menu request.
- * Initialization is intentionally non-blocking for the window startup.
- */
-export function warmSpellCheckers(languages: string[] = ['pt-BR', 'en-US']): void {
-  for (const language of languages) {
-    const supportedLanguage = resolveSupportedLanguage(language)
-    if (supportedLanguage) void getSpellChecker(supportedLanguage)
-  }
-}
-
-/**
  * Complements Chromium with full offline Hunspell suggestions for the enabled languages.
  */
 export async function getEnhancedSpellSuggestions(

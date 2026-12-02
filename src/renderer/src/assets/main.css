@@ -76,167 +76,6 @@
   font-display: swap;
 }
 
-:root,
-[data-theme='light'] {
-  --bg-primary: #fafafa;
-  --bg-secondary: #f4f4f5;
-  --bg-tertiary: #e4e4e7;
-  --bg-canvas: #f1f1f3;
-  --border-color: #d4d4d8;
-  --text-primary: #18181b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
-  --page-shadow: 0 4px 24px -4px rgba(24, 24, 27, 0.07), 0 1px 4px -1px rgba(24, 24, 27, 0.04);
-  --code-bg: #1e293b;
-  --code-header-bg: #0f172a;
-  --code-border: #334155;
-  --code-text: #f1f5f9;
-  --note-italic-color: #4f46e5;
-  --highlight-auto-bg: #fef3c7;
-  --editor-font-weight: 300;
-}
-
-[data-theme='dark'] {
-  --accent-foreground: #21222c;
-  --bg-primary: #282a36;        /* Dracula Editor Background (Tom suave slate-purple, sem contraste agressivo) */
-  --bg-secondary: #21222c;      /* Dracula Secondary (Barras laterais, abas e cabeçalhos) */
-  --bg-tertiary: #343746;       /* Dracula Tertiary (Linha ativa, campos de busca, hover e seleção suave) */
-  --bg-canvas: #1e1f29;         /* Dracula Outer Canvas (Fundo externo acolhedor sob o papel) */
-  --border-color: #3b3e51;      /* Dracula Divider (Divisores suaves, sem linhas brilhantes ou cortantes) */
-  --text-primary: #f8f8f2;      /* Dracula Foreground (Branco suave/creme, sem ofuscar a visão) */
-  --text-secondary: #b3b9c5;    /* Dracula Readable Text (Lavanda-cinza relaxante para subtítulos) */
-  --text-muted: #6272a4;        /* Dracula Comment (Cinza-azulado clássico) */
-  --page-shadow: 0 8px 30px -4px rgba(0, 0, 0, 0.35);
-  --code-bg: #21222c;
-  --code-header-bg: #1e1f29;
-  --code-border: #383a4c;
-  --code-text: #f8f8f2;
-  --note-italic-color: #f1fa8c; /* Dracula Pastel Yellow para destaque sutil e elegante */
-  --highlight-auto-bg: #494461;
-  --editor-font-weight: 300;
-}
-
-/* Accent fills need their own foreground in every theme. */
-.bg-accent.text-white { color: var(--accent-foreground); }
-.hover\:bg-accent:hover.hover\:text-white:hover { color: var(--accent-foreground); }
-
-[data-theme='sepia'] {
-  --bg-primary: #fbf7f0;
-  --bg-secondary: #f3ece0;
-  --bg-tertiary: #e9dfc9;
-  --bg-canvas: #efe6d5;
-  --border-color: #dcd0b8;
-  --text-primary: #2c241b;
-  --text-secondary: #5c4e3e;
-  --text-muted: #8c7b67;
-  --page-shadow: 0 4px 20px -4px rgba(68, 51, 30, 0.08);
-  --code-bg: #2e2820;
-  --code-header-bg: #231e17;
-  --code-border: #443c30;
-  --code-text: #f4eee3;
-  --note-italic-color: #b45309; /* Âmbar / terracota acolhedor */
-  --highlight-auto-bg: #fed7aa;
-  --editor-font-weight: 300;
-}
-
-/* Accent Color Presets (Default & Light Mode) */
-:root,
-[data-accent='blue'] {
-  --accent-foreground: #ffffff;
-  --accent-color: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: rgba(37, 99, 235, 0.12);
-  --accent-border: rgba(37, 99, 235, 0.35);
-}
-
-[data-accent='lime'] {
-  --accent-color: #536614;
-  --accent-hover: #3e4d0f;
-  --accent-soft: rgba(137, 163, 36, 0.16);
-  --accent-border: rgba(83, 102, 20, 0.45);
-  --accent-foreground: #ffffff;
-}
-
-[data-accent='purple'] {
-  --accent-color: #7c3aed;
-  --accent-hover: #6d28d9;
-  --accent-soft: rgba(124, 58, 237, 0.14);
-  --accent-border: rgba(124, 58, 237, 0.38);
-}
-
-[data-accent='emerald'] {
-  --accent-color: #059669;
-  --accent-hover: #047857;
-  --accent-soft: rgba(5, 150, 105, 0.13);
-  --accent-border: rgba(5, 150, 105, 0.35);
-}
-
-[data-accent='amber'] {
-  --accent-color: #d97706;
-  --accent-hover: #b45309;
-  --accent-soft: rgba(217, 119, 6, 0.14);
-  --accent-border: rgba(217, 119, 6, 0.38);
-}
-
-[data-accent='rose'] {
-  --accent-color: #e11d48;
-  --accent-hover: #be123c;
-  --accent-soft: rgba(225, 29, 72, 0.13);
-  --accent-border: rgba(225, 29, 72, 0.35);
-}
-
-/* Dracula Accent Color Presets (Tons harmônicos e aveludados no Dark Mode) */
-[data-theme='dark'] {
-  --accent-foreground: #21222c;
-  --accent-color: #bd93f9;
-  --accent-hover: #caa6fa;
-  --accent-soft: rgba(189, 147, 249, 0.16);
-  --accent-border: rgba(189, 147, 249, 0.38);
-}
-
-[data-theme='dark'][data-accent='purple'] {
-  --accent-color: #bd93f9;
-  --accent-hover: #caa6fa;
-  --accent-soft: rgba(189, 147, 249, 0.16);
-  --accent-border: rgba(189, 147, 249, 0.38);
-}
-
-[data-theme='dark'][data-accent='lime'] {
-  --accent-color: #def855;
-  --accent-hover: #e7fa87;
-  --accent-soft: rgba(222, 248, 85, 0.13);
-  --accent-border: rgba(222, 248, 85, 0.4);
-  --accent-foreground: #171a13;
-}
-
-[data-theme='dark'][data-accent='blue'] {
-  --accent-color: #8be9fd;
-  --accent-hover: #a5f3fc;
-  --accent-soft: rgba(139, 233, 253, 0.15);
-  --accent-border: rgba(139, 233, 253, 0.35);
-}
-
-[data-theme='dark'][data-accent='emerald'] {
-  --accent-color: #50fa7b;
-  --accent-hover: #6efb91;
-  --accent-soft: rgba(80, 250, 123, 0.15);
-  --accent-border: rgba(80, 250, 123, 0.35);
-}
-
-[data-theme='dark'][data-accent='amber'] {
-  --accent-color: #ffb86c;
-  --accent-hover: #ffc98a;
-  --accent-soft: rgba(255, 184, 108, 0.16);
-  --accent-border: rgba(255, 184, 108, 0.38);
-}
-
-[data-theme='dark'][data-accent='rose'] {
-  --accent-color: #ff79c6;
-  --accent-hover: #ff94d2;
-  --accent-soft: rgba(255, 121, 198, 0.16);
-  --accent-border: rgba(255, 121, 198, 0.38);
-}
-
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
@@ -392,8 +231,6 @@ button svg { stroke-width: 1.7; }
 }
 
 .settings-window { font-family: Geist, 'Segoe UI', sans-serif; }
-[data-theme='light'] .app-logo { content: url('./logo-black.png'); }
-[data-theme='dark'] .app-logo { content: url('./logo-white.png'); }
 .settings-nav { display: flex; flex-direction: column; gap: 2px; }
 .settings-nav .settings-nav-item {
   width: 100%;
@@ -1085,23 +922,6 @@ button svg { stroke-width: 1.7; }
   animation: headingTargetPulse 1.4s ease-out;
   border-radius: 6px;
   transition: background-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-@property --startup-progress {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: 0%;
-}
-
-.startup-loading-ring {
-  background: conic-gradient(var(--accent-color) var(--startup-progress), var(--border-color) 0);
-  mask-image: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .startup-loading-ring {
-    transition: --startup-progress 160ms ease-out;
-  }
 }
 
 /* Discord-Style Loading Screen Animations */

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark" data-accent="lime">
   <head>
     <meta charset="UTF-8" />
     <title>Notes MD - Editor Markdown</title>
@@ -9,9 +9,29 @@
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: http: file:; media-src 'self' blob: data: file:;"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/assets/theme.css" />
+    <link rel="stylesheet" href="/src/assets/startup.css" />
   </head>
   <body class="overflow-hidden select-none">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root">
+      <div id="startup-placeholder" class="startup-screen">
+        <div class="startup-brand">
+          <div
+            class="startup-loading-ring"
+            role="progressbar"
+            aria-label="Inicialização do Notes MD"
+            aria-valuenow="12"
+            style="--startup-progress:12%"
+          ></div>
+          <img class="app-logo startup-logo" src="/src/assets/logo.png" alt="Notes MD" draggable="false" />
+          <div class="startup-log" role="status">
+            <p></p>
+            <p data-startup-message>Preparando o Notes MD…</p>
+            <button type="button" class="startup-retry" hidden>Recarregar aplicativo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/bootstrap.ts"></script>
   </body>
 </html>

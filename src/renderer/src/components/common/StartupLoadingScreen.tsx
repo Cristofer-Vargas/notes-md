@@ -21,20 +21,20 @@ export function StartupLoadingScreen({ current, previous }: StartupLog): ReactEl
   const progress = stage.progress ?? previousStage?.progress ?? 0
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-surface-bg select-none">
-      <div className="relative grid h-28 w-28 place-items-center">
+    <div className="startup-screen">
+      <div className="startup-brand">
         <div
           role="progressbar"
           aria-label="Inicialização do Notes MD"
           aria-valuenow={progress}
           aria-valuetext={stage.message}
-          className="startup-loading-ring absolute inset-0 rounded-full"
+          className="startup-loading-ring"
           style={{ '--startup-progress': `${progress}%` } as CSSProperties}
         />
-        <img src={appLogo} alt="Notes MD" className="app-logo relative h-12 w-12 object-contain" draggable={false} />
-        <div role="status" className="absolute left-1/2 top-full mt-5 grid w-[min(25rem,calc(100vw-3rem))] -translate-x-1/2 gap-1 text-center">
-          <p className="h-4 truncate text-xs text-content-muted">{previousStage?.message}</p>
-          <p className="truncate text-sm font-medium text-content-primary">{stage.message}</p>
+        <img src={appLogo} alt="Notes MD" className="app-logo startup-logo" draggable={false} />
+        <div role="status" className="startup-log">
+          <p>{previousStage?.message}</p>
+          <p>{stage.message}</p>
         </div>
       </div>
     </div>

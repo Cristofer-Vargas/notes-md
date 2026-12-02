@@ -1614,7 +1614,7 @@ export function App(): React.ReactElement {
             onTitleFocusHandled={() => setPendingTitleFocus(null)}
             hasLeftFloatingToggle={false}
             hasRightFloatingToggle={!hasIntegratedTitleBar && canShowRightSidebar}
-            pomodoroControl={<PomodoroBar context={pomodoroContext} />}
+            pomodoroControl={startup ? null : <PomodoroBar context={pomodoroContext} />}
             audioNavigation={audioNavigation}
             onAudioNavigationHandled={handleAudioNavigationHandled}
           />
