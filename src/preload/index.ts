@@ -167,14 +167,7 @@ const api: ElectronAPI = {
     ipcRenderer.invoke('window:open-image', vaultPath, relativePath, fileName),
   openSettingsWindow: () => ipcRenderer.invoke('window:open-settings'),
   closeCurrentWindow: () => ipcRenderer.invoke('window:close-current'),
-  minimizeCurrentWindow: () => ipcRenderer.invoke('window:minimize-current'),
-  toggleMaximizeCurrentWindow: () => ipcRenderer.invoke('window:toggle-maximize-current'),
-  isCurrentWindowMaximized: () => ipcRenderer.invoke('window:is-maximized'),
-  onWindowMaximizedChanged: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, isMaximized: boolean): void => callback(isMaximized)
-    ipcRenderer.on('window:maximized-state', listener)
-    return () => { ipcRenderer.removeListener('window:maximized-state', listener) }
-  },
+  setTitleBarSymbolColor: (color) => ipcRenderer.invoke('window:title-bar-symbol-color', color),
   broadcastSettings: (settings: unknown) => ipcRenderer.invoke('settings:broadcast', settings),
   onSettingsChanged: (callback: (settings: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, settings: unknown): void => {

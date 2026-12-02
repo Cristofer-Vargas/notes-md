@@ -83,6 +83,8 @@ import { Button, IconButton, Input, Textarea } from '../ui'
 interface MarkdownEditorProps {
   vaultPath: string
   observationsPanelTarget: HTMLDivElement | null
+  observationsFilter: 'current' | 'vault'
+  observationsSearch: string
   onOpenNoteByPath: (path: string) => void
   activeNote: VaultNoteData | null
   allNotes: VaultNoteData[]
@@ -90,6 +92,7 @@ interface MarkdownEditorProps {
   settings: AppSettings
   onUpdateSettings: (partial: Partial<AppSettings>) => void
   onSaveContent: (relativePath: string, newMarkdown: string) => Promise<void>
+  saveStatusTarget: HTMLSpanElement | null
   onRenameNote: (path: string, newTitle: string) => Promise<boolean>
   shouldFocusTitle: boolean
   onTitleFocusHandled: () => void
@@ -155,6 +158,8 @@ function getAudioTitleSuggestion(editor: Editor | null, position: number, noteNa
 export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   vaultPath,
   observationsPanelTarget,
+  observationsFilter,
+  observationsSearch,
   onOpenNoteByPath,
   activeNote,
   allNotes,
@@ -162,6 +167,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   settings,
   onUpdateSettings,
   onSaveContent,
+  saveStatusTarget,
   onRenameNote,
   shouldFocusTitle,
   onTitleFocusHandled,
@@ -224,8 +230,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     }
   }, [isAudioRecorderOpen])
   const [sideEditor, setSideEditor] = useState<Editor | null>(null)
-  const [sideFilter, setSideFilter] = useState<'current' | 'vault'>('current')
-  const [sideSearch, setSideSearch] = useState('')
   const [sourceMenu, setSourceMenu] = useState<{ x: number; y: number } | null>(null)
   const [compactSideNotes, setCompactSideNotes] = useState(true)
   const [manuallyCompactSideNotes, setManuallyCompactSideNotes] = useState(false)
@@ -276,7 +280,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   }, [activeNote?.fullPath, resizeNoteTitle])
   const cancelTitleEditRef = useRef(false)
   const [activeNodePath, setActiveNodePath] = useState('documento › p')
-  const [saveStatus, setSaveStatus] = useState<'saved' | 'typing' | 'saving'>('saved')
+  const [noteSaveStatus, setNoteSaveStatus] = useState<{ noteKey: string; phase: 'typing' | 'saving' | 'saved' } | null>(null)
+  const saveStatus = noteSaveStatus && noteSaveStatus.noteKey === activeNote?.fullPath ? noteSaveStatus.phase : null
   const saveTimeoutRef = useRef<number | null>(null)
   const editorRef = useRef<any>(null)
   const onSaveContentRef = useRef(onSaveContent)
@@ -424,6 +429,38 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     }
   }, [flushActiveScrollPosition])
 
+  const markSavePending = (): void => {
+    const noteKey = activeNoteKeyRef.current
+    if (noteKey) setNoteSaveStatus({ noteKey, phase: 'typing' })
+  }
+
+  useEffect(() => {
+    if (noteSaveStatus?.phase !== 'saved') return
+    const timer = window.setTimeout(() => {
+      setNoteSaveStatus((current) => current === noteSaveStatus ? null : current)
+    }, 3000)
+    return () => window.clearTimeout(timer)
+  }, [noteSaveStatus])
+
+  const saveWithStatus = useCallback(async (notePath: string, markdown: string): Promise<void> => {
+    const noteKey = activeNoteKeyRef.current
+    const status = noteKey ? { noteKey, phase: 'saving' as const } : null
+    const startedAt = performance.now()
+    setNoteSaveStatus(status)
+    try {
+      await onSaveContentRef.current(notePath, markdown)
+    } catch (error) {
+      setNoteSaveStatus((current) => current === status ? null : current)
+      throw error
+    }
+    if (status) {
+      // Keep the spinner perceptible for fast writes.
+      window.setTimeout(() => {
+        setNoteSaveStatus((current) => current === status ? { noteKey: status.noteKey, phase: 'saved' } : current)
+      }, Math.max(0, 350 - (performance.now() - startedAt)))
+    }
+  }, [])
+
   const flushPendingSave = useCallback((): Promise<void> => {
     const hadPendingTimeout = Boolean(saveTimeoutRef.current)
     if (saveTimeoutRef.current) {
@@ -443,12 +480,9 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       if (nextMd !== lastSavedMarkdownRef.current) {
         lastSavedMarkdownRef.current = nextMd
         lastInternalEditTimeRef.current = Date.now()
-        setSaveStatus('saving')
-        const saved = onSaveContentRef.current(notePath, nextMd)
-        window.setTimeout(() => setSaveStatus('saved'), 350)
-        return saved
+        return saveWithStatus(notePath, nextMd)
       } else {
-        setSaveStatus('saved')
+        setNoteSaveStatus(null)
       }
       return Promise.resolve()
     }
@@ -462,19 +496,16 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           lastSavedMarkdownRef.current = cleanMd
           lastInternalEditTimeRef.current = Date.now()
           setRawMarkdown(cleanMd)
-          setSaveStatus('saving')
-          const saved = onSaveContentRef.current(notePath, cleanMd)
-          window.setTimeout(() => setSaveStatus('saved'), 350)
-          return saved
+          return saveWithStatus(notePath, cleanMd)
         } else {
-          setSaveStatus('saved')
+          setNoteSaveStatus(null)
         }
       } catch {
         // ignore
       }
     }
     return Promise.resolve()
-  }, [])
+  }, [saveWithStatus])
 
   const syncWikiLinkMissingClasses = useCallback((dom: HTMLElement) => {
     const wikiNodes = dom.querySelectorAll<HTMLElement>('.wiki-link-node')
@@ -652,7 +683,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       }
 
       // Indicate content is modified
-      setSaveStatus('typing')
+      markSavePending()
 
       // Smart Debounced Save: 2000ms (2 seconds) of pause before heavy disk/IPC serialization
       if (saveTimeoutRef.current) {
@@ -670,9 +701,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           lastSavedMarkdownRef.current = cleanMd
           lastInternalEditTimeRef.current = Date.now()
           setRawMarkdown(cleanMd)
-          setSaveStatus('saving')
-          void onSaveContentRef.current(activeNotePathRef.current, cleanMd).catch(() => {})
-          window.setTimeout(() => setSaveStatus('saved'), 350)
+          void saveWithStatus(activeNotePathRef.current, cleanMd).catch(() => {})
 
           // Selection updated
         } catch {
@@ -1503,7 +1532,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         else if (!anchor) sideNotesRef.current.update(note.id, { detached: true })
       }
     }
-    setSaveStatus('typing')
+    markSavePending()
 
     if (saveTimeoutRef.current) {
       window.clearTimeout(saveTimeoutRef.current)
@@ -1516,9 +1545,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       if (activeNotePathRef.current) {
         lastSavedMarkdownRef.current = nextMd
         lastInternalEditTimeRef.current = Date.now()
-        setSaveStatus('saving')
-        void onSaveContentRef.current(activeNotePathRef.current, nextMd).catch(() => {})
-        window.setTimeout(() => setSaveStatus('saved'), 350)
+        void saveWithStatus(activeNotePathRef.current, nextMd).catch(() => {})
       }
     }, 2000)
   }
@@ -1676,7 +1703,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     : []
   const hasAttachedSideNotes = visibleCurrentSideNotes.length > 0
   const sideNotesAreCompact = compactSideNotes || manuallyCompactSideNotes
-  const visibleSideNotes = sideNotes.notes.filter((note) => (sideFilter === 'vault' || note.sourcePath === activeNote.relativePath) && `${note.body} ${note.anchor.quote} ${note.sourcePath}`.toLocaleLowerCase().includes(sideSearch.toLocaleLowerCase()))
+  const visibleSideNotes = sideNotes.notes.filter((note) => (observationsFilter === 'vault' || note.sourcePath === activeNote.relativePath) && `${note.body} ${note.anchor.quote} ${note.sourcePath}`.toLocaleLowerCase().includes(observationsSearch.toLocaleLowerCase()))
 
   const maxWidthClass =
     settings.pageWidth === 'standard'
@@ -2063,7 +2090,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       </div>
       </div>
       {observationsPanelTarget && createPortal(<div ref={sideNotesPanelRef} tabIndex={-1} aria-label="Consulta de observações" className="flex flex-1 min-h-0 flex-col">
-        <div className="space-y-2 p-2"><Input value={sideSearch} onChange={(event) => setSideSearch(event.target.value)} placeholder="Buscar observações" aria-label="Buscar observações" /><div className="flex gap-1"><Button size="xs" variant={sideFilter === 'current' ? 'primary' : 'ghost'} onClick={() => setSideFilter('current')}>Nota atual</Button><Button size="xs" variant={sideFilter === 'vault' ? 'primary' : 'ghost'} onClick={() => setSideFilter('vault')}>Todo o cofre</Button></div></div>
         <div className="flex-1 space-y-1 overflow-y-auto p-2">{visibleSideNotes.length === 0 && <p className="p-2 text-xs text-content-muted">Nenhuma observação encontrada.</p>}{visibleSideNotes.map((note) => {
           const sourceNote = allNotes.find((item) => item.relativePath === note.sourcePath)
           const sourceExists = Boolean(sourceNote)
@@ -2214,6 +2240,38 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         />
       )}
 
+      {saveStatusTarget && saveStatus && createPortal(
+        saveStatus === 'typing' ? (
+          <span
+            className="flex items-center text-amber-500"
+            role="status"
+            aria-label="Alterações aguardando salvamento"
+            title="Alterações aguardando salvamento"
+          >
+            <span className="w-2 h-2 rounded-full bg-current animate-pulse" aria-hidden="true" />
+          </span>
+        ) : saveStatus === 'saving' ? (
+          <span
+            className="flex items-center text-content-muted/70"
+            role="status"
+            aria-label="Salvando no disco"
+            title="Salvando no disco..."
+          >
+            <RefreshCw className="w-3 h-3 animate-spin" aria-hidden="true" />
+          </span>
+        ) : (
+          <span
+            className="flex items-center text-emerald-500"
+            role="status"
+            aria-label="Salvo no disco"
+            title="Salvo no disco"
+          >
+            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+          </span>
+        ),
+        saveStatusTarget
+      )}
+
       {/* Bottom Status Bar (inspired by TinyMCE / Obsidian status bar in reference image) */}
       <div className="editor-status-bar h-7 px-4 bg-surface-bg border-t border-surface-border flex items-center justify-between text-[11px] text-content-muted select-none shrink-0">
         <div className="flex min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap">
@@ -2225,36 +2283,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          <span className="editor-status-secondary flex items-center gap-1.5 text-content-secondary">
-            {saveStatus === 'typing' ? (
-              <span
-                className="flex items-center text-amber-500"
-                role="status"
-                aria-label="Alterações aguardando salvamento"
-                title="Alterações aguardando salvamento"
-              >
-                <span className="w-2 h-2 rounded-full bg-current animate-pulse" aria-hidden="true" />
-              </span>
-            ) : saveStatus === 'saving' ? (
-              <span
-                className="flex items-center text-content-muted/70"
-                role="status"
-                aria-label="Salvando no disco"
-                title="Salvando no disco..."
-              >
-                <RefreshCw className="w-3 h-3 animate-spin" aria-hidden="true" />
-              </span>
-            ) : (
-              <span
-                className="flex items-center text-emerald-500"
-                role="status"
-                aria-label="Salvo no disco"
-                title="Salvo no disco"
-              >
-                <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-              </span>
-            )}
-          </span>
           <span className="editor-status-secondary flex items-center gap-1">
             <Clock className="w-3 h-3" />~{readingTimeMin} min de leitura
           </span>

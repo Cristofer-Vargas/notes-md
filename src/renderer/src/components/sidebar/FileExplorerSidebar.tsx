@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useMemo } from 'react'
 import {
   Folder,
   FolderOpen,
@@ -15,12 +15,9 @@ import {
   Trash2,
   Pencil,
   HardDrive,
-  Settings,
   ExternalLink,
   ChevronsDownUp,
   ChevronsUpDown,
-  Moon,
-  Sun,
   PanelLeft,
   Check,
   ChevronUp
@@ -30,12 +27,13 @@ import { FileContextMenu, type FileContextMenuTarget } from './FileContextMenu'
 import { IconButton } from '../ui/IconButton'
 import { SelectionButton } from '../ui/SelectionButton'
 import { cn } from '../../utils/cn'
+import { createDragReorder, moveInOrder, setDragPreview } from '../../utils/dragReorder'
 import { nextTreeEntry, visibleTreeEntries } from '../../services/treeKeyboardNavigation'
-import appLogo from '../../assets/logo.png'
 import type { RecentVault } from '../../types/app'
 
 interface FileExplorerSidebarProps {
   width?: number
+  isOpen: boolean
   vaultName: string
   onMoveEntry?: (oldRelativePath: string, newParentFolderRelativePath: string) => void
   onOpenImage?: (relativePath: string, fileName: string) => void
@@ -59,9 +57,6 @@ interface FileExplorerSidebarProps {
   onOpenInExplorer: (subRelativePath?: string) => void
   onOpenQuickSwitcher: () => void
   onOpenVaultSearch: () => void
-  onOpenSettings: () => void
-  theme?: 'light' | 'dark' | 'sepia'
-  onToggleTheme?: () => void
   onCloseSidebar?: () => void
   recentVaults?: RecentVault[]
   onSelectRecentVault?: (path: string) => void
@@ -100,6 +95,37 @@ function normalizeRel(p: string): string {
   return p.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
 }
 
+function parentPath(relativePath: string): string {
+  const normalized = normalizeRel(relativePath)
+  return normalized.slice(0, Math.max(0, normalized.lastIndexOf('/')))
+}
+
+type FileOrder = Record<string, string[]>
+
+function loadFileOrder(key: string): FileOrder {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '{}')
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+      return Object.fromEntries(
+        Object.entries(saved).filter(([, paths]) => Array.isArray(paths) && paths.every((path) => typeof path === 'string'))
+      )
+    }
+  } catch {
+    // Use the vault's default order.
+  }
+  return {}
+}
+
+function orderTree(entries: VaultFileEntry[], order: FileOrder, folder = ''): VaultFileEntry[] {
+  const ranks = new Map(Array.isArray(order[folder]) ? order[folder].map((path, index) => [path, index]) : [])
+  const folders = entries.filter((entry) => entry.isDirectory).map((entry) =>
+    entry.children ? { ...entry, children: orderTree(entry.children, order, entry.relativePath) } : entry
+  )
+  const files = entries.filter((entry) => !entry.isDirectory)
+  files.sort((a, b) => (ranks.get(a.relativePath) ?? Infinity) - (ranks.get(b.relativePath) ?? Infinity))
+  return [...folders, ...files]
+}
+
 function canDropInto(draggedPath: string | null, targetFolderPath: string): boolean {
   if (!draggedPath) return false
   const cleanDragged = normalizeRel(draggedPath)
@@ -132,6 +158,7 @@ function getEntryPathFromData(e: React.DragEvent, fallback: string | null): stri
 
 export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
   width,
+  isOpen,
   vaultName,
   onMoveEntry,
   onOpenImage,
@@ -155,9 +182,6 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
   onOpenInExplorer,
   onOpenQuickSwitcher,
   onOpenVaultSearch,
-  onOpenSettings,
-  theme = 'dark',
-  onToggleTheme,
   onCloseSidebar,
   recentVaults = [],
   onSelectRecentVault,
@@ -165,11 +189,26 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
 }) => {
   const [contextTarget, setContextTarget] = useState<FileContextMenuTarget | null>(null)
   const [draggedEntryPath, setDraggedEntryPath] = useState<string | null>(null)
+  const draggedDirectoryRef = useRef(false)
+  const [fileReorder] = useState(() => createDragReorder('y'))
+  const fileOrderKey = `notes-md:explorer-file-order:v1:${vaultPath}`
+  const [fileOrder, setFileOrder] = useState(() => loadFileOrder(fileOrderKey))
+  const orderedTree = useMemo(() => orderTree(tree, fileOrder), [tree, fileOrder])
   const [dragOverFolderPath, setDragOverFolderPath] = useState<string | null>(null)
   const [isRecentVaultsOpen, setIsRecentVaultsOpen] = useState(false)
   const treeItemRefs = useRef(new Map<string, HTMLDivElement>())
   const recentVaultsRef = useRef<HTMLDivElement | null>(null)
   const recentVaultsToggleRef = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    if (!isOpen) {
+      fileReorder.reset()
+      setDraggedEntryPath(null)
+      setDragOverFolderPath(null)
+      setContextTarget(null)
+      setIsRecentVaultsOpen(false)
+    }
+  }, [fileReorder, isOpen])
 
   useEffect(() => {
     if (!isRecentVaultsOpen) return
@@ -200,7 +239,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
   }
 
   const handleTreeNavigation = (e: React.KeyboardEvent<HTMLDivElement>, entry: VaultFileEntry): boolean => {
-    const visible = visibleTreeEntries(tree, expandedFolders)
+    const visible = visibleTreeEntries(orderedTree, expandedFolders)
     const current = visible.find((item) => item.entry.relativePath === entry.relativePath)
     let target: string | null = null
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
@@ -235,6 +274,42 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
     onSetExpandedFolders(nextState)
   }
 
+  const endEntryDrag = (): void => {
+    fileReorder.reset()
+    draggedDirectoryRef.current = false
+    setDraggedEntryPath(null)
+    setDragOverFolderPath(null)
+  }
+
+  const previewFileOrder = (e: React.DragEvent): HTMLElement[] | null => {
+    if (!draggedEntryPath || draggedDirectoryRef.current) return null
+    const source = treeItemRefs.current.get(draggedEntryPath)
+    if (!source?.parentElement) return null
+    const siblings = Array.from(source.parentElement.children).filter(
+      (item): item is HTMLElement => item instanceof HTMLElement && item.hasAttribute('data-drag-file')
+    )
+    if (siblings.length < 2) return null
+    // Hit-test the original row slots even when the visible rows have shifted away.
+    const origin = source.getBoundingClientRect().top - source.offsetTop
+    const last = siblings[siblings.length - 1]
+    if (e.clientY < origin + siblings[0].offsetTop || e.clientY > origin + last.offsetTop + last.offsetHeight) {
+      return null
+    }
+    fileReorder.preview(siblings, source, e.clientY)
+    return siblings
+  }
+
+  const saveFileOrder = (folder: string, files: HTMLElement[], from: number, to: number): void => {
+    const paths = moveInOrder(files, from, to).map((entry) => entry.dataset.dragFile!)
+    const next = { ...fileOrder, [folder]: paths }
+    setFileOrder(next)
+    try {
+      localStorage.setItem(fileOrderKey, JSON.stringify(next))
+    } catch {
+      // The order still applies for this session.
+    }
+  }
+
   const renderTree = (entries: VaultFileEntry[], depth = 0): React.ReactNode => {
     return entries.map((entry) => {
       const isDragging = draggedEntryPath === entry.relativePath
@@ -247,6 +322,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
             <div
               ref={(element) => { if (element) treeItemRefs.current.set(entry.relativePath, element); else treeItemRefs.current.delete(entry.relativePath) }}
               draggable={true}
+              data-drag-source={isDragging || undefined}
               onDragStart={(e) => {
                 e.stopPropagation()
                 e.dataTransfer.setData(
@@ -255,15 +331,15 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
                 )
                 e.dataTransfer.setData('text/plain', entry.relativePath)
                 e.dataTransfer.effectAllowed = 'move'
+                draggedDirectoryRef.current = true
+                setDragPreview(e)
                 setDraggedEntryPath(entry.relativePath)
               }}
-              onDragEnd={() => {
-                setDraggedEntryPath(null)
-                setDragOverFolderPath(null)
-              }}
+              onDragEnd={endEntryDrag}
               onDragOver={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
+                fileReorder.reset()
                 if (canDropInto(draggedEntryPath, entry.relativePath)) {
                   e.dataTransfer.dropEffect = 'move'
                   setDragOverFolderPath(entry.relativePath)
@@ -317,7 +393,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
                 })
               }}
               title={entry.name}
-              className={`relative group flex items-center justify-between pr-1.5 h-7 rounded-md text-xs font-medium cursor-pointer transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${
+              className={`workspace-draggable relative group flex items-center justify-between pr-1.5 h-7 rounded-md text-xs font-medium cursor-pointer transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${
                 isDragging ? 'opacity-40' : ''
               } ${
                 isDragOver
@@ -405,15 +481,15 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
         }
       }
 
-      const parentFolder = entry.relativePath.includes('/')
-        ? entry.relativePath.slice(0, entry.relativePath.lastIndexOf('/'))
-        : ''
+      const parentFolder = parentPath(entry.relativePath)
       const canDropToParent = canDropInto(draggedEntryPath, parentFolder)
 
       return (
         <div
           ref={(element) => { if (element) treeItemRefs.current.set(entry.relativePath, element); else treeItemRefs.current.delete(entry.relativePath) }}
           key={entry.relativePath}
+          data-drag-file={entry.relativePath}
+          data-drag-source={isDragging || undefined}
           draggable={true}
           onDragStart={(e) => {
             e.stopPropagation()
@@ -423,13 +499,13 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
             )
             e.dataTransfer.setData('text/plain', entry.relativePath)
             e.dataTransfer.effectAllowed = 'move'
+            draggedDirectoryRef.current = false
+            setDragPreview(e)
             setDraggedEntryPath(entry.relativePath)
           }}
-          onDragEnd={() => {
-            setDraggedEntryPath(null)
-            setDragOverFolderPath(null)
-          }}
+          onDragEnd={endEntryDrag}
           onDragOver={(e) => {
+            fileReorder.reset()
             if (canDropToParent) {
               e.preventDefault()
               e.stopPropagation()
@@ -508,7 +584,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
             })
           }}
           title={entry.name}
-          className={`relative group flex items-center justify-between pr-1.5 h-7 rounded-md text-xs cursor-pointer transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${
+          className={`workspace-draggable relative group flex items-center justify-between pr-1.5 h-7 rounded-md text-xs cursor-pointer transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${
             isDragging ? 'opacity-40' : ''
           } ${
             isActive
@@ -571,7 +647,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
   return (
     <aside style={{ width: width ? `${width}px` : undefined }} className="w-64 shrink-0 h-full bg-surface-secondary border-r border-surface-border flex flex-col select-none">
       {/* Quick Actions Bar (Top) */}
-      <div className="px-2.5 py-2 flex items-center gap-1 border-b border-surface-border/60">
+      <div className="workspace-left-sidebar-heading px-2.5 py-2 flex items-center gap-1 border-b border-surface-border/60">
         <SelectionButton
           type="button"
           onClick={onOpenQuickSwitcher}
@@ -628,10 +704,26 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
 
       {/* File Tree (Right-click on empty area targets Root directory) */}
       <div
-        className={`flex-1 overflow-y-auto p-2 space-y-0.5 transition-colors ${
+        className={`relative flex-1 overflow-y-auto p-2 space-y-0.5 transition-colors ${
           dragOverFolderPath === '__root__' ? 'ring-2 ring-inset ring-accent/60 bg-accent-soft/20 rounded-lg' : ''
         }`}
+        onDragOverCapture={(e) => {
+          if (!previewFileOrder(e)) return
+          e.preventDefault()
+          e.stopPropagation()
+          e.dataTransfer.dropEffect = 'move'
+          setDragOverFolderPath(null)
+        }}
+        onDropCapture={(e) => {
+          const files = previewFileOrder(e)
+          if (!files || !draggedEntryPath) return
+          e.preventDefault()
+          e.stopPropagation()
+          fileReorder.finish((from, to) => saveFileOrder(parentPath(draggedEntryPath), files, from, to))
+          endEntryDrag()
+        }}
         onDragOver={(e) => {
+          fileReorder.reset()
           if (canDropInto(draggedEntryPath, '')) {
             e.preventDefault()
             e.dataTransfer.dropEffect = 'move'
@@ -639,6 +731,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
           }
         }}
         onDragLeave={(e) => {
+          if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) fileReorder.reset()
           if (e.currentTarget === e.target) {
             setDragOverFolderPath(null)
           }
@@ -661,7 +754,7 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
         }}
       >
         {tree.length > 0 ? (
-          renderTree(tree)
+          renderTree(orderedTree)
         ) : (
           <div className="p-4 text-center text-xs text-content-muted">
             Nenhuma nota neste Vault. Clique com o botão direito ou em <strong>+</strong> para criar!
@@ -760,7 +853,6 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
           title={`Cofre atual: ${vaultName} (${vaultPath})\nClique para ver cofres recentes ou abrir outro`}
           className="flex items-center gap-2 min-w-0 flex-1 px-2 py-1 rounded-sm hover:bg-surface-tertiary transition-colors text-left group cursor-pointer"
         >
-          <img src={appLogo} alt="" className="app-logo w-6 h-6 object-contain shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-content-primary truncate group-hover:text-accent transition-colors flex items-center gap-1">
               <span className="truncate">{vaultName}</span>
@@ -777,30 +869,6 @@ export const FileExplorerSidebar: React.FC<FileExplorerSidebarProps> = ({
             onClick={() => onOpenInExplorer('')}
             tooltip="Abrir pasta do Vault no Explorador de Arquivos"
             icon={<ExternalLink className="w-3.5 h-3.5" />}
-          />
-
-          {onToggleTheme && (
-            <IconButton
-              variant="ghost"
-              size="sm"
-              onClick={onToggleTheme}
-              tooltip={`Tema atual: ${theme.toUpperCase()} (Clique para alternar)`}
-              icon={
-                theme === 'dark' ? (
-                  <Moon className="w-3.5 h-3.5 text-accent" />
-                ) : (
-                  <Sun className="w-3.5 h-3.5 text-amber-500" />
-                )
-              }
-            />
-          )}
-
-          <IconButton
-            variant="ghost"
-            size="sm"
-            onClick={onOpenSettings}
-            tooltip="Personalizar Aparência e Editor (Ctrl+,)"
-            icon={<Settings className="w-3.5 h-3.5" />}
           />
         </div>
       </div>

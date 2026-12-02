@@ -49,6 +49,7 @@ const runtimeConfig = resolveRuntimeConfig({
   documentsPath: app.getPath('documents'),
   cwdPath: process.cwd()
 })
+const devRendererUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
 
 // Isolate Dev Chromium profile, localStorage, and window-state from Stable executable
 app.setPath('userData', runtimeConfig.userDataPath)
@@ -136,7 +137,10 @@ function createWindow(): void {
     y: savedWindowState.y,
     minWidth: 800,
     minHeight: 540,
-    frame: process.platform !== 'win32',
+    ...(process.platform === 'win32' && {
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { color: '#00000000', symbolColor: '#b3b9c5', height: 36 }
+    }),
     resizable: true,
     show: false,
     autoHideMenuBar: true,
@@ -151,14 +155,8 @@ function createWindow(): void {
   })
 
   primaryWindow = mainWindow
+  if (process.platform === 'win32') mainWindow.removeMenu()
   applyWindowEnvironmentTitle(mainWindow)
-  const broadcastMaximizedState = (): void => {
-    if (!mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('window:maximized-state', mainWindow.isMaximized())
-    }
-  }
-  mainWindow.on('maximize', broadcastMaximizedState)
-  mainWindow.on('unmaximize', broadcastMaximizedState)
   mainWindow.on('focus', () => {
     appUpdateService?.maybeCheckOnFocus()
   })
@@ -199,13 +197,35 @@ function createWindow(): void {
 
   trackWindowState(mainWindow, windowStatePath)
 
-  mainWindow.on('ready-to-show', () => {
+  const showMainWindow = (): void => {
     if (savedWindowState.isMaximized) {
       mainWindow.maximize()
     }
     mainWindow.show()
+  }
+  const warmMainSpellCheckers = (): void => {
     warmSpellCheckers(mainWindow.webContents.session.getSpellCheckerLanguages())
-  })
+  }
+
+  if (devRendererUrl) {
+    mainWindow.webContents.once('did-finish-load', warmMainSpellCheckers)
+    mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
+      console.error('[Notes MD DEV] Falha ao carregar a integração da janela:', preloadPath, error)
+    })
+    mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      if (details.reason !== 'clean-exit') {
+        console.error('[Notes MD DEV] O processo da interface encerrou:', details)
+      }
+    })
+    mainWindow.webContents.on('console-message', (_event, level, message, line, source) => {
+      if (level === 3) console.error(`[Notes MD DEV] ${message} (${source}:${line})`)
+    })
+  } else {
+    mainWindow.once('ready-to-show', () => {
+      showMainWindow()
+      warmMainSpellCheckers()
+    })
+  }
 
   // Whenever the user returns to the app from Windows Explorer or another editor, verify immediately
   mainWindow.on('focus', () => {
@@ -229,18 +249,21 @@ function createWindow(): void {
     }
   })
 
+  // The Vite page can load without producing a first paint while hidden.
+  if (devRendererUrl) showMainWindow()
   loadWindowRoute(mainWindow, '')
 }
 
 function loadWindowRoute(win: BrowserWindow, routeWithHash: string): void {
   const hash = routeWithHash ? (routeWithHash.startsWith('#') ? routeWithHash : `#${routeWithHash}`) : ''
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}${hash}`)
-  } else {
-    win.loadFile(join(__dirname, '../renderer/index.html'), {
-      hash: hash ? hash.replace(/^#/, '') : undefined
-    })
-  }
+  const load = devRendererUrl
+    ? win.loadURL(`${devRendererUrl}${hash}`)
+    : win.loadFile(join(__dirname, '../renderer/index.html'), { hash: hash.slice(1) || undefined })
+  void load.catch((error: NodeJS.ErrnoException) => {
+    if (!win.isDestroyed() && error.code !== 'ERR_ABORTED') {
+      console.error('[Notes MD] Falha ao carregar a interface:', error)
+    }
+  })
 }
 
 function openPomodoroWindow(): void {
@@ -701,21 +724,11 @@ app.whenReady().then(() => {
     return true
   })
 
-  ipcMain.handle('window:minimize-current', (event) => {
-    BrowserWindow.fromWebContents(event.sender)?.minimize()
-  })
-
-  ipcMain.handle('window:toggle-maximize-current', (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed()) return false
-    if (win.isMaximized()) win.unmaximize()
-    else win.maximize()
-    return win.isMaximized()
-  })
-
-  ipcMain.handle('window:is-maximized', (event) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    return Boolean(win && !win.isDestroyed() && win.isMaximized())
+  ipcMain.handle('window:title-bar-symbol-color', (event, color: string) => {
+    if (process.platform !== 'win32' || event.sender !== primaryWindow?.webContents) return
+    if (typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)) {
+      primaryWindow.setTitleBarOverlay({ symbolColor: color })
+    }
   })
 
   ipcMain.handle('settings:broadcast', async (_event, newSettings: unknown) => {
@@ -766,6 +779,9 @@ app.whenReady().then(() => {
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+}).catch((error) => {
+  console.error('[Notes MD] Falha na inicialização:', error)
+  app.exit(1)
 })
 
 app.on('window-all-closed', () => {

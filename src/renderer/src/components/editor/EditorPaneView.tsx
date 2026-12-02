@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useRef, useState, useEffect } from 'react'
+import React, { Suspense, lazy, useRef, useState, useEffect, useLayoutEffect } from 'react'
+import { createPortal } from 'react-dom'
 import {
   FileText,
   FileType2,
@@ -7,13 +8,11 @@ import {
   Columns2,
   Rows2,
   Minimize2,
-  Maximize2,
   ArrowRightLeft,
-  FilePlus2,
-  Split,
   FolderOpen
 } from 'lucide-react'
 import { Button, IconButton } from '../ui'
+import { SelectionButton } from '../ui/SelectionButton'
 import type {
   AppSettings,
   EditorPaneState,
@@ -24,6 +23,7 @@ import type {
 import type { VaultFileEntry, VaultNoteData } from '../../../../preload/index.d'
 import { MarkdownEditor } from './MarkdownEditor'
 import appLogo from '../../assets/logo.png'
+import { createDragReorder, setDragPreview } from '../../utils/dragReorder'
 import type { VaultAudioNavigationTarget } from '../../services/vaultAudioReferences'
 
 const PdfViewer = lazy(() => import('./PdfViewer'))
@@ -38,6 +38,8 @@ export type DropZoneDirection = 'left' | 'right' | 'top' | 'bottom' | 'center'
 interface EditorPaneViewProps {
   vaultPath: string
   observationsPanelTarget: HTMLDivElement | null
+  observationsFilter: 'current' | 'vault'
+  observationsSearch: string
   onOpenNoteByPath: (path: string) => void
   pane: EditorPaneState
   isActivePane: boolean
@@ -54,9 +56,7 @@ interface EditorPaneViewProps {
   onCloseTab: (relativePath: string, e?: React.MouseEvent) => void
   onReorderTabs: (fromIndex: number, toIndex: number) => void
   onNewNote: () => void
-  onSplit: (direction: 'horizontal' | 'vertical') => void
   onClosePane: () => void
-  onToggleLayout: () => void
   onDropNote: (notePath: string, dropZone: DropZoneDirection) => void
   onSaveContent: (relativePath: string, content: string) => Promise<void>
   onRenameNote: (path: string, newTitle: string) => Promise<boolean>
@@ -77,6 +77,8 @@ interface EditorPaneViewProps {
 export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   vaultPath,
   observationsPanelTarget,
+  observationsFilter,
+  observationsSearch,
   onOpenNoteByPath,
   pane,
   isActivePane,
@@ -93,9 +95,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   onCloseTab,
   onReorderTabs,
   onNewNote,
-  onSplit,
   onClosePane,
-  onToggleLayout,
   onDropNote,
   onSaveContent,
   onRenameNote,
@@ -113,17 +113,46 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
   onAudioNavigationHandled
 }) => {
   const editorContentRef = useRef<HTMLDivElement | null>(null)
+  const tabListRef = useRef<HTMLDivElement>(null)
+  const [tabReorder] = useState(() => createDragReorder('x'))
   const [dropZone, setDropZone] = useState<DropZoneDirection | null>(null)
   const [dragOverTabPath, setDragOverTabPath] = useState<string | null>(null)
+  const [tabBarHost, setTabBarHost] = useState<HTMLElement | null>(null)
+  const [saveStatusTarget, setSaveStatusTarget] = useState<HTMLSpanElement | null>(null)
 
   const activeNote = allNotes.find((n) => n.relativePath === pane.activeNotePath) || null
   const activePdf = pane.activeNotePath ? pdfFiles.get(pane.activeNotePath) : undefined
   const hasRightSplitDivider = splitLayout === 'horizontal' && pane.id === 'pane-1'
   const hasLeftSplitDivider = splitLayout === 'horizontal' && pane.id === 'pane-2'
 
+  useLayoutEffect(() => {
+    const host = document.getElementById(`window-pane-tabs-${pane.id}`)
+    if (!host) {
+      setTabBarHost(null)
+      return
+    }
+
+    // Keep the controls in the pane when the Windows caption leaves too little room.
+    const updateHost = (): void => {
+      setTabBarHost(host.clientWidth >= 150 ? host : null)
+    }
+    updateHost()
+    const observer = new ResizeObserver(updateHost)
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [pane.id, splitLayout])
+
+  useLayoutEffect(() => {
+    tabListRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest'
+    })
+  }, [pane.activeNotePath, tabBarHost])
+
   // Ensure drop zones and drag states are unconditionally cleaned up on any drag cancellation or completion
   useEffect(() => {
     const handleGlobalDragEnd = (): void => {
+      tabReorder.reset()
       setDropZone(null)
       setDragOverTabPath(null)
       setDraggedTabInfo(null)
@@ -137,6 +166,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
         e.clientX >= window.innerWidth ||
         e.clientY >= window.innerHeight
       ) {
+        tabReorder.reset()
         setDropZone(null)
         setDragOverTabPath(null)
       }
@@ -144,6 +174,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
+        tabReorder.reset()
         setDropZone(null)
         setDragOverTabPath(null)
         setDraggedTabInfo(null)
@@ -165,7 +196,16 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
       window.removeEventListener('blur', handleGlobalDragEnd)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [setDraggedTabInfo])
+  }, [setDraggedTabInfo, tabReorder])
+
+  const previewTabOrder = (e: React.DragEvent<HTMLDivElement>): boolean => {
+    if (draggedTabInfo?.paneId !== pane.id) return false
+    const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-drag-tab]'))
+    const source = tabs.find((tab) => tab.dataset.dragTab === draggedTabInfo.relativePath)
+    if (!source) return false
+    tabReorder.preview(tabs, source, e.clientX)
+    return true
+  }
 
   const extractNotePath = (e: React.DragEvent): string | null => {
     const customEntry = e.dataTransfer.getData('application/notes-md-entry')
@@ -256,7 +296,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
     if (!notePath) return
 
     const fromIndex = pane.tabs.findIndex((t) => t.relativePath === notePath)
-    if (fromIndex !== -1) {
+    if (fromIndex !== -1 && (!draggedTabInfo || draggedTabInfo.paneId === pane.id)) {
       // Reordered within this pane: move to end
       onReorderTabs(fromIndex, pane.tabs.length - 1)
     } else {
@@ -264,6 +304,191 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
       onDropNote(notePath, 'center')
     }
   }
+
+  const paneTabBar = (
+    <div
+        onDragEnter={() => setDropZone(null)}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setDropZone(null)
+        }}
+        className={`${tabBarHost ? 'h-9 pointer-events-none' : 'h-11'} bg-surface-secondary border-b border-surface-border px-2 flex items-center gap-1.5 shrink-0 select-none ${
+          isActivePane && splitLayout !== 'single' ? 'border-b-accent/30' : ''
+        } ${hasLeftFloatingToggle ? 'pl-11' : ''} ${hasRightFloatingToggle ? 'pr-11' : ''} ${hasRightSplitDivider ? 'pr-4' : ''} ${hasLeftSplitDivider ? 'pl-4' : ''}`}
+      >
+        <div
+          onDragOver={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            e.dataTransfer.dropEffect = 'move'
+            setDropZone(null)
+          }}
+          onDrop={handleTabBarDrop}
+          onDragOverCapture={previewTabOrder}
+          onDragLeave={(e) => {
+            if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) tabReorder.reset()
+          }}
+          onDropCapture={(e) => {
+            if (!previewTabOrder(e) || !tabReorder.finish(onReorderTabs)) return
+            e.preventDefault()
+            e.stopPropagation()
+          }}
+          className={`flex flex-1 min-w-0 items-center gap-1 ${tabBarHost ? 'window-titlebar-controls pointer-events-auto' : ''}`}
+        >
+          <div
+            ref={tabListRef}
+            role="group"
+            aria-label={pane.id === 'pane-1' ? 'Guias do primeiro painel' : 'Guias do segundo painel'}
+            className="editor-pane-tab-list relative flex min-w-0 items-center gap-1 overflow-x-auto py-0.5"
+            onWheel={(event) => {
+              if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+                event.currentTarget.scrollLeft += event.deltaY
+              }
+            }}
+            onKeyDown={(event) => {
+              if (!(event.target instanceof HTMLButtonElement) || !event.target.hasAttribute('aria-current')) return
+              const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-current]'))
+              const index = tabs.indexOf(event.target)
+              const next = {
+                ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+                ArrowRight: (index + 1) % tabs.length,
+                Home: 0,
+                End: tabs.length - 1
+              }[event.key]
+              if (next === undefined) return
+              event.preventDefault()
+              event.stopPropagation()
+              tabs[next]?.focus()
+              tabs[next]?.click()
+            }}
+          >
+            {pane.tabs.map((tab, idx) => {
+              const isTabActive = tab.relativePath === pane.activeNotePath
+              const TabIcon = pdfFiles.has(tab.relativePath) ? FileType2 : FileText
+              const isDragging = draggedTabInfo?.paneId === pane.id && draggedTabInfo.relativePath === tab.relativePath
+              const isDragOverThis = dragOverTabPath === tab.relativePath
+
+              return (
+                <div
+                  key={tab.relativePath}
+                  data-drag-tab={tab.relativePath}
+                  data-drag-source={isDragging || undefined}
+                  draggable={true}
+                  onDragStart={(e) => {
+                    e.stopPropagation()
+                    e.dataTransfer.setData('application/notes-md-tab', tab.relativePath)
+                    e.dataTransfer.setData('text/plain', tab.relativePath)
+                    e.dataTransfer.effectAllowed = 'move'
+                    setDragPreview(e)
+                    setDraggedTabInfo({ paneId: pane.id, relativePath: tab.relativePath })
+                  }}
+                  onDragEnd={() => {
+                    tabReorder.reset()
+                    setDraggedTabInfo(null)
+                    setDragOverTabPath(null)
+                    setDropZone(null)
+                  }}
+                  onDragEnter={() => setDropZone(null)}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setDropZone(null)
+                    if (draggedTabInfo && draggedTabInfo.paneId !== pane.id) {
+                      e.dataTransfer.dropEffect = 'move'
+                      setDragOverTabPath(tab.relativePath)
+                    }
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverTabPath === tab.relativePath) {
+                      setDragOverTabPath(null)
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setDropZone(null)
+                    setDragOverTabPath(null)
+                    const sourcePath = extractNotePath(e)
+
+                    if (!sourcePath || isDragging) return
+
+                    // Reorder within this pane or move to this pane
+                    const fromIndex = pane.tabs.findIndex((t) => t.relativePath === sourcePath)
+                    if (fromIndex !== -1 && (!draggedTabInfo || draggedTabInfo.paneId === pane.id)) {
+                      onReorderTabs(fromIndex, idx)
+                    } else {
+                      onDropNote(sourcePath, 'center')
+                    }
+                  }}
+                  onMouseDown={(e) => {
+                    if (e.button === 1) e.preventDefault()
+                  }}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      onCloseTab(tab.relativePath)
+                    }
+                  }}
+                  className={`workspace-draggable group flex items-center gap-0.5 pl-1 pr-1.5 ${tabBarHost ? 'h-7' : 'h-8'} rounded-sm text-xs max-w-[190px] shrink-0 select-none ${
+                    isDragging ? 'opacity-35' : ''
+                  } ${
+                    isDragOverThis
+                      ? 'ring-2 ring-accent bg-accent-soft text-accent'
+                      : isTabActive
+                        ? 'bg-surface-bg text-content-primary font-semibold'
+                        : 'bg-transparent text-content-secondary hover:bg-surface-tertiary/70 hover:text-content-primary'
+                  }`}
+                >
+                  <SelectionButton
+                    aria-current={isTabActive}
+                    title={`${tab.title}\n(Clique com botão do meio para fechar • Arraste para reposicionar)`}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onSelectTab(tab.relativePath)
+                    }}
+                    className="flex h-full min-w-0 items-center gap-1.5 rounded-sm px-1"
+                  >
+                    <TabIcon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${isTabActive ? 'text-accent' : 'text-content-muted'}`} />
+                    <span className="truncate">{tab.title}</span>
+                  </SelectionButton>
+                  {isTabActive && activeNote && (
+                    <span ref={setSaveStatusTarget} className="flex w-3 shrink-0 items-center justify-center" />
+                  )}
+                  <IconButton
+                    size="xs"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onCloseTab(tab.relativePath, e)
+                    }}
+                    tooltip="Fechar guia"
+                    aria-label={`Fechar guia ${tab.title}`}
+                    icon={<X className="w-3 h-3" />}
+                    className="!w-5 !h-5 opacity-50 group-hover:opacity-100"
+                  />
+                </div>
+              )
+            })}
+          </div>
+
+          <IconButton
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation()
+              onFocusPane()
+              onNewNote()
+            }}
+            tooltip="Nova nota neste painel"
+            disabled={!vaultPath}
+            icon={<Plus className="w-3.5 h-3.5 text-content-secondary hover:text-accent" />}
+            className="shrink-0 ml-0.5"
+          />
+        </div>
+
+        {tabBarHost && <div aria-hidden="true" className="w-5 shrink-0 self-stretch" />}
+      </div>
+  )
 
   return (
     <div
@@ -275,197 +500,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
           : 'border-surface-border'
       }`}
     >
-      {/* Pane Tab Bar / Header */}
-      <div
-        onDragEnter={() => setDropZone(null)}
-        onDragOver={(e) => {
-          e.preventDefault()
-          setDropZone(null)
-        }}
-        className={`h-11 bg-surface-secondary border-b border-surface-border px-2 flex items-center justify-between gap-1.5 shrink-0 select-none ${
-          isActivePane && splitLayout !== 'single' ? 'border-b-accent/30' : ''
-        } ${hasLeftFloatingToggle ? 'pl-11' : ''} ${hasRightFloatingToggle ? 'pr-11' : ''} ${hasRightSplitDivider ? 'pr-4' : ''} ${hasLeftSplitDivider ? 'pl-4' : ''}`}
-      >
-        {/* Left Side: Tabs in this pane */}
-        <div
-          onDragOver={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            e.dataTransfer.dropEffect = 'move'
-            setDropZone(null)
-          }}
-          onDrop={handleTabBarDrop}
-          className="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar py-1 min-w-0"
-        >
-          {pane.tabs.map((tab, idx) => {
-            const isTabActive = tab.relativePath === pane.activeNotePath
-            const TabIcon = pdfFiles.has(tab.relativePath) ? FileType2 : FileText
-            const isDragging = draggedTabInfo?.relativePath === tab.relativePath
-            const isDragOverThis = dragOverTabPath === tab.relativePath
-
-            return (
-              <div
-                key={tab.relativePath}
-                draggable={true}
-                onDragStart={(e) => {
-                  e.stopPropagation()
-                  e.dataTransfer.setData('application/notes-md-tab', tab.relativePath)
-                  e.dataTransfer.setData('text/plain', tab.relativePath)
-                  e.dataTransfer.effectAllowed = 'move'
-                  setDraggedTabInfo({ paneId: pane.id, relativePath: tab.relativePath })
-                }}
-                onDragEnd={() => {
-                  setDraggedTabInfo(null)
-                  setDragOverTabPath(null)
-                  setDropZone(null)
-                }}
-                onDragEnter={() => setDropZone(null)}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  setDropZone(null)
-                  if (draggedTabInfo && draggedTabInfo.relativePath !== tab.relativePath) {
-                    e.dataTransfer.dropEffect = 'move'
-                    setDragOverTabPath(tab.relativePath)
-                  }
-                }}
-                onDragLeave={() => {
-                  if (dragOverTabPath === tab.relativePath) {
-                    setDragOverTabPath(null)
-                  }
-                }}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  setDropZone(null)
-                  setDragOverTabPath(null)
-                  const sourcePath = extractNotePath(e)
-
-                  if (!sourcePath || sourcePath === tab.relativePath) return
-
-                  // Reorder within this pane or move to this pane
-                  const fromIndex = pane.tabs.findIndex((t) => t.relativePath === sourcePath)
-                  if (fromIndex !== -1) {
-                    onReorderTabs(fromIndex, idx)
-                  } else {
-                    onDropNote(sourcePath, 'center')
-                  }
-                }}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onFocusPane()
-                  onSelectTab(tab.relativePath)
-                }}
-                onMouseDown={(e) => {
-                  if (e.button === 1) e.preventDefault()
-                }}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    e.preventDefault()
-                    e.stopPropagation()
-                    onCloseTab(tab.relativePath)
-                  }
-                }}
-                title={`${tab.title}\n(Clique com botão do meio para fechar • Arraste para reposicionar)`}
-                className={`group flex items-center gap-1.5 px-2.5 h-8 rounded-sm text-xs font-medium cursor-pointer transition-colors max-w-[190px] shrink-0 select-none ${
-                  isDragging ? 'opacity-35 scale-95' : ''
-                } ${
-                  isDragOverThis
-                    ? 'ring-2 ring-accent bg-accent-soft text-accent'
-                    : isTabActive
-                      ? 'bg-surface-bg text-content-primary font-semibold'
-                      : 'bg-transparent text-content-secondary hover:bg-surface-tertiary/70 hover:text-content-primary'
-                }`}
-              >
-                <TabIcon
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    isTabActive ? 'text-accent' : 'text-content-muted'
-                  }`}
-                />
-                <span className="truncate">{tab.title}</span>
-                <IconButton
-                  size="xs"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onCloseTab(tab.relativePath, e)
-                  }}
-                  tooltip="Fechar guia"
-                  icon={<X className="w-3 h-3" />}
-                  className="!w-5 !h-5 opacity-50 group-hover:opacity-100"
-                />
-              </div>
-            )
-          })}
-
-          <IconButton
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              onFocusPane()
-              onNewNote()
-            }}
-            tooltip="Nova Nota nesta Janela (Ctrl+N)"
-            icon={<Plus className="w-3.5 h-3.5 text-content-secondary hover:text-accent" />}
-            className="shrink-0 ml-0.5"
-          />
-        </div>
-
-        {/* Right Side: Split Window Controls */}
-        <div className="flex items-center gap-0.5 shrink-0 pl-1 border-l border-surface-border/60">
-          <IconButton
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              onSplit('horizontal')
-            }}
-            tooltip="Dividir Janela à Direita (Lado a Lado)"
-            icon={<Columns2 className="w-3.5 h-3.5" />}
-          />
-
-          <IconButton
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              onSplit('vertical')
-            }}
-            tooltip="Dividir Janela Abaixo (Em Cima e Embaixo)"
-            icon={<Rows2 className="w-3.5 h-3.5" />}
-          />
-
-          {splitLayout !== 'single' && (
-            <>
-              <IconButton
-                variant="ghost"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onToggleLayout()
-                }}
-                tooltip={
-                  splitLayout === 'horizontal'
-                    ? 'Alternar para Divisão Vertical (Em Cima e Embaixo)'
-                    : 'Alternar para Divisão Horizontal (Lado a Lado)'
-                }
-                icon={<Split className="w-3.5 h-3.5" />}
-              />
-
-              <IconButton
-                variant="danger"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onClosePane()
-                }}
-                tooltip="Fechar esta Janela Dividida"
-                icon={<X className="w-3.5 h-3.5" />}
-              />
-            </>
-          )}
-        </div>
-      </div>
+      {tabBarHost ? createPortal(paneTabBar, tabBarHost) : paneTabBar}
 
       {/* Editor Content Area OR Empty State */}
       <div
@@ -480,6 +515,8 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
           <MarkdownEditor
             vaultPath={vaultPath}
             observationsPanelTarget={isActivePane ? observationsPanelTarget : null}
+            observationsFilter={observationsFilter}
+            observationsSearch={observationsSearch}
             onOpenNoteByPath={onOpenNoteByPath}
             activeNote={activeNote}
             allNotes={allNotes}
@@ -487,6 +524,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
             settings={settings}
             onUpdateSettings={onUpdateSettings}
             onSaveContent={onSaveContent}
+            saveStatusTarget={saveStatusTarget}
             onRenameNote={onRenameNote}
             shouldFocusTitle={focusTitlePath === activeNote.relativePath}
             onTitleFocusHandled={onTitleFocusHandled}

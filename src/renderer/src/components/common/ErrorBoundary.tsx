@@ -1,4 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react'
+import { RotateCw, TriangleAlert } from 'lucide-react'
+import { Button } from '../ui/Button'
 
 interface Props {
   children: ReactNode
@@ -29,34 +31,52 @@ export class ErrorBoundary extends Component<Props, State> {
   public render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="h-screen w-screen p-6 bg-surface-bg text-content-primary flex flex-col justify-center items-center select-text">
-          <div className="max-w-xl w-full p-6 rounded-2xl bg-surface-secondary border border-rose-500/40 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3 text-rose-500 font-bold text-base">
-              <span className="text-2xl">⚠️</span>
-              <span>Ocorreu um erro na renderização do aplicativo</span>
-            </div>
-            <p className="text-xs text-content-secondary leading-relaxed">
-              O aplicativo encontrou um erro inesperado ao atualizar a interface.
-            </p>
-            <div className="p-3 rounded-xl bg-surface-bg border border-surface-border font-mono text-[11px] text-rose-400 overflow-auto max-h-48 whitespace-pre-wrap">
-              {this.state.error?.toString()}
-              {'\n\n'}
-              {this.state.errorInfo?.componentStack}
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  this.setState({ hasError: false, error: null, errorInfo: null })
-                  window.location.reload()
-                }}
-                className="px-4 py-2 rounded-xl bg-accent text-white font-medium text-xs hover:bg-accent-hover transition-colors cursor-pointer"
+        <main className="relative h-screen overflow-y-auto bg-surface-bg text-content-primary select-text" aria-labelledby="error-screen-title">
+          <div
+            aria-hidden="true"
+            className="window-titlebar-drag absolute select-none"
+            style={{
+              left: 'env(titlebar-area-x, 0px)',
+              top: 'env(titlebar-area-y, 0px)',
+              width: 'env(titlebar-area-width, 0px)',
+              height: 'env(titlebar-area-height, 0px)'
+            }}
+          />
+          <div className="mx-auto flex min-h-full w-full max-w-[44rem] flex-col justify-center gap-6 px-6 py-12">
+            <header role="alert" className="space-y-3">
+              <TriangleAlert aria-hidden="true" className="h-6 w-6 text-accent" />
+              <h1 id="error-screen-title" className="text-2xl font-semibold tracking-tight">
+                Ocorreu um erro na interface
+              </h1>
+              <p className="text-sm leading-relaxed text-content-secondary">
+                Recarregue o aplicativo para tentar novamente.
+              </p>
+            </header>
+            <section aria-labelledby="error-screen-details" className="space-y-2">
+              <h2 id="error-screen-details" className="text-sm font-medium text-content-secondary">
+                Detalhes técnicos
+              </h2>
+              <pre
+                tabIndex={0}
+                aria-labelledby="error-screen-details"
+                className="max-h-[min(16rem,40vh)] min-h-28 overflow-auto whitespace-pre-wrap break-words rounded-sm border border-surface-border bg-surface-secondary p-4 font-mono text-xs leading-relaxed text-content-secondary focus-visible:outline-accent"
               >
-                Recarregar Aplicativo
-              </button>
+                {this.state.error?.toString()}
+                {this.state.errorInfo?.componentStack}
+              </pre>
+            </section>
+            <div className="flex justify-end">
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<RotateCw aria-hidden="true" className="h-4 w-4" />}
+                onClick={() => window.location.reload()}
+              >
+                Recarregar aplicativo
+              </Button>
             </div>
           </div>
-        </div>
+        </main>
       )
     }
 

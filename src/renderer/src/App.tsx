@@ -3,6 +3,13 @@ import {
   Download,
   PanelLeft,
   PanelRight,
+  Files,
+  MessageSquareText,
+  AudioLines,
+  Image,
+  Settings,
+  Moon,
+  Sun,
   RotateCcw,
   X
 } from 'lucide-react'
@@ -16,6 +23,8 @@ import {
 } from './services/noteIndexer'
 import { getShortcutKey, matchesShortcut } from './services/shortcutService'
 import { FileExplorerSidebar } from './components/sidebar/FileExplorerSidebar'
+import { AudioLibraryPanel } from './components/sidebar/AudioLibraryPanel'
+import appLogo from './assets/logo.png'
 import { addRecentVault, MAX_RECENT_VAULTS, removeRecentVault } from './services/recentVaults'
 import { BacklinksSidebar } from './components/sidebar/BacklinksSidebar'
 import { EditorWorkspace } from './components/editor/EditorWorkspace'
@@ -30,7 +39,8 @@ import { playPomodoroSound } from './components/pomodoro/pomodoroSounds'
 import { InputPromptModal } from './components/modals/InputPromptModal'
 import { WikiLinkHoverPreview } from './components/editor/WikiLinkHoverPreview'
 import { DiscordLoadingScreen } from './components/common/DiscordLoadingScreen'
-import { Badge, Button, IconButton } from './components/ui'
+import { StartupLoadingScreen, type StartupLog } from './components/common/StartupLoadingScreen'
+import { Badge, Button, IconButton, Input } from './components/ui'
 import { WindowTitleBar } from './components/window/WindowTitleBar'
 import {
   DEFAULT_DISCORD_PRESENCE_SETTINGS,
@@ -47,12 +57,28 @@ import { indexVaultPdfs } from './services/vaultPdfs'
 
 const LAST_VAULT_STORAGE_KEY = 'notes-md:last-vault'
 const RECENT_VAULTS_KEY = 'notes-md:recent-vaults:v1'
+const LEFT_SIDEBAR_VIEW_KEY = 'notes-md:left-sidebar-view:v1'
+
+type LeftSidebarView = 'explorer' | 'observations' | 'audio'
+
+function loadLeftSidebarView(): LeftSidebarView {
+  try {
+    const saved = localStorage.getItem(LEFT_SIDEBAR_VIEW_KEY)
+    if (saved === 'observations' || saved === 'audio') return saved
+  } catch {
+    // Use the file explorer when no saved view is available.
+  }
+  return 'explorer'
+}
 
 export function App(): React.ReactElement {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
 
   const [vaultPath, setVaultPath] = useState<string>('')
   const [observationsPanelTarget, setObservationsPanelTarget] = useState<HTMLDivElement | null>(null)
+  const [observationsFilter, setObservationsFilter] = useState<'current' | 'vault'>('current')
+  const [observationsSearch, setObservationsSearch] = useState('')
+  const [leftSidebarView, setLeftSidebarView] = useState<LeftSidebarView>(loadLeftSidebarView)
   useEffect(() => {
     if (vaultPath) void window.electronAPI.listSideNotes(vaultPath).catch(() => {})
   }, [vaultPath])
@@ -190,8 +216,11 @@ export function App(): React.ReactElement {
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('appearance')
   const [appUpdateState, setAppUpdateState] = useState<AppUpdateState | null>(null)
   const [isUpdateBannerDismissed, setIsUpdateBannerDismissed] = useState(false)
-  const [isStartupLoading, setIsStartupLoading] = useState(true)
-  const [startupMessage, setStartupMessage] = useState('Iniciando o Notes MD...')
+  const [startup, setStartup] = useState<StartupLog | null>({ current: 'opening' })
+  const startupStartedAt = useRef(performance.now())
+  const reportStartup = useCallback((stage: StartupLog['current']): void => {
+    setStartup((log) => log && log.current !== stage ? { previous: log.current, current: stage } : log)
+  }, [])
   const [showUpdateOverlay, setShowUpdateOverlay] = useState(false)
   const [isQuickSwitcherOpen, setIsQuickSwitcherOpen] = useState(false)
   const [isVaultSearchOpen, setIsVaultSearchOpen] = useState(false)
@@ -687,39 +716,50 @@ export function App(): React.ReactElement {
 
   // Load initial Vault on mount
   useEffect(() => {
+    let active = true
     async function initVault(): Promise<void> {
-      const startTime = Date.now()
-      setStartupMessage('Carregando notas do Vault...')
+      reportStartup('loadingVault')
       try {
         const lastPath = localStorage.getItem(LAST_VAULT_STORAGE_KEY)
+        let snapshot: VaultSnapshot | undefined
         if (lastPath) {
           try {
             const loaded = await window.electronAPI.loadVault(lastPath)
-            if (loaded && loaded.notes.length > 0) {
-              setStartupMessage('Indexando conexões Zettelkasten...')
-              applyVaultSnapshot(loaded)
-              const elapsed = Date.now() - startTime
-              const remaining = Math.max(0, 600 - elapsed)
-              setTimeout(() => setIsStartupLoading(false), remaining)
-              return
-            }
+            if (loaded?.notes.length) snapshot = loaded
           } catch {
             // Fallback to default vault
           }
         }
-        const defaultSnap = await window.electronAPI.getDefaultVault()
-        setStartupMessage('Indexando conexões Zettelkasten...')
-        applyVaultSnapshot(defaultSnap)
+        if (!active) return
+        if (!snapshot) {
+          if (lastPath) reportStartup('loadingDefaultVault')
+          snapshot = await window.electronAPI.getDefaultVault()
+        }
+        if (!active) return
+        reportStartup('indexing')
+        applyVaultSnapshot(snapshot)
       } catch (err) {
-        console.error('Erro ao inicializar Vault:', err)
-      } finally {
-        const elapsed = Date.now() - startTime
-        const remaining = Math.max(0, 600 - elapsed)
-        setTimeout(() => setIsStartupLoading(false), remaining)
+        if (active) {
+          console.error('Erro ao inicializar Vault:', err)
+          reportStartup('failed')
+        }
       }
     }
-    initVault()
-  }, [applyVaultSnapshot])
+    void initVault()
+    return () => { active = false }
+  }, [applyVaultSnapshot, reportStartup])
+
+  const startupStage = startup?.current
+  useEffect(() => {
+    if (startupStage === 'indexing') {
+      reportStartup('ready')
+    } else if (startupStage === 'ready' || startupStage === 'failed') {
+      const remaining = Math.max(180, 600 - (performance.now() - startupStartedAt.current))
+      const timer = window.setTimeout(() => setStartup(null), remaining)
+      return () => window.clearTimeout(timer)
+    }
+    return undefined
+  }, [reportStartup, startupStage])
 
   // Compute real-time Obsidian index (WikiLinks, Backlinks, Headings, Excerpts)
   const vaultIndex = useMemo(() => buildVaultIndex(notes), [notes])
@@ -1328,33 +1368,76 @@ export function App(): React.ReactElement {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown)
   }, [handleCreateNote, updateSettings, handleOpenSettings])
 
-  const floatingSidebarToggleTop = window.electronAPI.platform === 'win32' ? 'top-10' : 'top-1'
+  const hasIntegratedTitleBar = window.electronAPI.platform === 'win32'
+  const closeLeftSidebar = hasIntegratedTitleBar ? undefined : () => updateSettings({ showLeftSidebar: false })
+  const isLeftSidebarOpen = settings.showLeftSidebar && !isZenMode
+  const isRightSidebarOpen = settings.showRightSidebar && !isZenMode
+  const canShowRightSidebar = !isRightSidebarOpen && !isZenMode
+  const isResizingSidebar = isResizingLeft || isResizingRight
+  const sidebarDimensions = {
+    '--workspace-left-sidebar': isLeftSidebarOpen ? `${leftSidebarWidth + 2}px` : '0px',
+    '--workspace-right-sidebar': isRightSidebarOpen ? `${rightSidebarWidth + 2}px` : '0px',
+    '--workspace-right-sidebar-full-width': `${rightSidebarWidth + 2}px`
+  } as React.CSSProperties
+  const toggleLeftSidebar = (): void => {
+    if (isZenMode) {
+      setIsZenMode(false)
+      updateSettings({ showLeftSidebar: true })
+      return
+    }
+    updateSettings({ showLeftSidebar: !settings.showLeftSidebar })
+  }
+  const toggleRightSidebar = (): void => {
+    if (isZenMode) {
+      setIsZenMode(false)
+      updateSettings({ showRightSidebar: true })
+      return
+    }
+    updateSettings({ showRightSidebar: !settings.showRightSidebar })
+  }
+  const handleSelectLeftSidebarView = (view: LeftSidebarView): void => {
+    const isCurrentView = leftSidebarView === view
+    if (!isCurrentView) {
+      setLeftSidebarView(view)
+      try { localStorage.setItem(LEFT_SIDEBAR_VIEW_KEY, view) } catch {}
+    }
+    updateSettings({ showLeftSidebar: !settings.showLeftSidebar || !isCurrentView })
+  }
+  const handleToggleTheme = (): void => {
+    updateSettings({
+      theme: settings.theme === 'light'
+        ? 'dark'
+        : settings.theme === 'dark'
+          ? 'sepia'
+          : 'light'
+    })
+  }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-surface-bg text-content-primary overflow-hidden relative">
-      {window.electronAPI.platform === 'win32' && <WindowTitleBar />}
-      {/* Floating Toggle Left Sidebar Button (when sidebar is closed) */}
-      {!settings.showLeftSidebar && !isZenMode && (
-        <div className={`absolute ${floatingSidebarToggleTop} left-1.5 z-30 pointer-events-auto`}>
-          <IconButton
-            variant="secondary"
-            size="sm"
-            onClick={() => updateSettings({ showLeftSidebar: true })}
-            tooltip="Mostrar Explorador de Arquivos (Ctrl+B)"
-            icon={<PanelLeft className="w-4 h-4 text-content-primary" />}
-            className="shadow-sm bg-surface-secondary/95 backdrop-blur-sm border border-surface-border hover:bg-surface-tertiary hover:border-accent/40 transition-all hover:scale-105"
-          />
-        </div>
+    <div
+      className="workspace-shell h-screen w-screen flex flex-col bg-surface-bg text-content-primary overflow-hidden relative"
+      data-integrated-titlebar={hasIntegratedTitleBar || undefined}
+      data-resizing-sidebar={isResizingSidebar || undefined}
+      style={sidebarDimensions}
+    >
+      {hasIntegratedTitleBar && (
+        <WindowTitleBar
+          theme={settings.theme}
+          onToggleLeftSidebar={toggleLeftSidebar}
+          onToggleRightSidebar={toggleRightSidebar}
+          isLeftSidebarOpen={isLeftSidebarOpen}
+          isRightSidebarOpen={isRightSidebarOpen}
+          tabLayout={{ splitLayout, splitRatio }}
+        />
       )}
-
       {/* Floating Toggle Right Sidebar Button (when sidebar is closed) */}
-      {!settings.showRightSidebar && !isZenMode && (
-        <div className={`absolute ${floatingSidebarToggleTop} right-1.5 z-30 pointer-events-auto`}>
+      {!hasIntegratedTitleBar && canShowRightSidebar && (
+        <div className="absolute top-1 right-1.5 z-30 pointer-events-auto">
           <IconButton
             variant="secondary"
             size="sm"
-            onClick={() => updateSettings({ showRightSidebar: true })}
-            tooltip="Mostrar painel direito (links, sumário e observações)"
+            onClick={toggleRightSidebar}
+            tooltip="Mostrar painel direito (backlinks e sumário)"
             icon={<PanelRight className="w-4 h-4 text-content-primary" />}
             className="shadow-sm bg-surface-secondary/95 backdrop-blur-sm border border-surface-border hover:bg-surface-tertiary hover:border-accent/40 transition-all hover:scale-105"
           />
@@ -1364,13 +1447,65 @@ export function App(): React.ReactElement {
       {/* Main 3-Pane Workspace */}
       <div
         className={`flex-1 flex min-h-0 overflow-hidden ${
-          isResizingLeft || isResizingRight ? 'cursor-col-resize select-none' : ''
+          isResizingSidebar ? 'cursor-col-resize select-none' : ''
         }`}
       >
-        {settings.showLeftSidebar && !isZenMode && (
-          <>
+        {!isZenMode && (
+          <nav aria-label="Acessos do painel esquerdo" className="workspace-activity-rail flex w-10 shrink-0 flex-col items-center gap-1 border-r border-surface-border bg-surface-bg/40 pb-2">
+            <IconButton
+              size="md"
+              isActive={leftSidebarView === 'explorer'}
+              tooltip="Explorador de arquivos"
+              icon={<Files className="h-4 w-4" />}
+              onClick={() => handleSelectLeftSidebarView('explorer')}
+            />
+            <IconButton
+              size="md"
+              isActive={leftSidebarView === 'observations'}
+              tooltip="Observações"
+              disabled={!vaultPath}
+              icon={<MessageSquareText className="h-4 w-4" />}
+              onClick={() => handleSelectLeftSidebarView('observations')}
+            />
+            <IconButton
+              size="md"
+              isActive={leftSidebarView === 'audio'}
+              tooltip="Áudios"
+              disabled={!vaultPath}
+              icon={<AudioLines className="h-4 w-4" />}
+              onClick={() => handleSelectLeftSidebarView('audio')}
+            />
+            <div role="img" aria-label="Imagens (em breve)" title="Imagens (em breve)" className="inline-flex h-8 w-8 items-center justify-center rounded-sm text-content-muted/60">
+              <Image className="h-4 w-4" />
+            </div>
+            <div className="mt-auto flex flex-col items-center gap-1 pt-2">
+              <IconButton
+                size="md"
+                tooltip={`Tema atual: ${settings.theme.toUpperCase()} (Clique para alternar)`}
+                icon={settings.theme === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                onClick={handleToggleTheme}
+              />
+              <IconButton
+                size="md"
+                tooltip="Configurações"
+                icon={<Settings className="h-4 w-4" />}
+                onClick={handleOpenSettings}
+              />
+              <img src={appLogo} alt="Notes MD" className="app-logo h-5 w-5 object-contain" />
+            </div>
+          </nav>
+        )}
+
+        <div
+          className="workspace-sidebar workspace-sidebar-left flex h-full shrink-0"
+          data-expanded={isLeftSidebarOpen}
+          {...(!isLeftSidebarOpen && { inert: '' })}
+        >
+          {leftSidebarView === 'explorer' ? (
             <FileExplorerSidebar
+              key={vaultPath}
               width={leftSidebarWidth}
+              isOpen={isLeftSidebarOpen}
               vaultName={vaultName}
               vaultPath={vaultPath}
               tree={tree}
@@ -1394,97 +1529,121 @@ export function App(): React.ReactElement {
               onOpenInExplorer={handleOpenInExplorer}
               onOpenQuickSwitcher={() => setIsQuickSwitcherOpen(true)}
               onOpenVaultSearch={() => setIsVaultSearchOpen(true)}
-              onOpenSettings={handleOpenSettings}
-              theme={settings.theme}
-              onToggleTheme={() =>
-                updateSettings({
-                  theme:
-                    settings.theme === 'light'
-                      ? 'dark'
-                      : settings.theme === 'dark'
-                        ? 'sepia'
-                        : 'light'
-                })
-              }
-              onCloseSidebar={() => updateSettings({ showLeftSidebar: false })}
+              onCloseSidebar={closeLeftSidebar}
               recentVaults={recentVaults}
               onSelectRecentVault={handleSelectRecentVault}
               onRemoveRecentVault={handleRemoveRecentVault}
             />
-            {/* Left Resizer Drag Handle */}
-            <div
-              onMouseDown={handleStartLeftResize}
-              className="relative w-1 -ml-0.5 z-20 cursor-col-resize shrink-0 select-none hover:bg-accent/50 active:bg-accent transition-colors duration-150"
-              title="Arraste para redimensionar o painel esquerdo"
-            />
-          </>
-        )}
+          ) : (
+            <section style={{ width: `${leftSidebarWidth}px` }} className="flex h-full shrink-0 flex-col border-r border-surface-border bg-surface-secondary">
+              <header className="workspace-left-sidebar-heading flex h-10 shrink-0 items-center gap-2 border-b border-surface-border px-2">
+                {leftSidebarView === 'observations'
+                  ? <MessageSquareText className="h-4 w-4 text-accent" />
+                  : <AudioLines className="h-4 w-4 text-accent" />}
+                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-content-primary">
+                  {leftSidebarView === 'observations' ? 'Observações' : 'Áudios'}
+                </span>
+                {closeLeftSidebar && (
+                  <IconButton
+                    size="sm"
+                    tooltip="Recolher painel esquerdo"
+                    icon={<PanelLeft className="h-4 w-4" />}
+                    onClick={closeLeftSidebar}
+                  />
+                )}
+              </header>
+              {leftSidebarView === 'observations' ? (
+                <>
+                  <div className="space-y-2 border-b border-surface-border p-2">
+                    <Input value={observationsSearch} onChange={(event) => setObservationsSearch(event.target.value)} placeholder="Buscar observações" aria-label="Buscar observações" />
+                    <div className="flex gap-1">
+                      <Button size="xs" variant={observationsFilter === 'current' ? 'primary' : 'ghost'} disabled={!activeNote} onClick={() => setObservationsFilter('current')}>Nota atual</Button>
+                      <Button size="xs" variant={observationsFilter === 'vault' ? 'primary' : 'ghost'} onClick={() => setObservationsFilter('vault')}>Todo o cofre</Button>
+                    </div>
+                  </div>
+                  <div ref={setObservationsPanelTarget} className="flex min-h-0 flex-1 flex-col select-text">
+                    {!activeNote && <div className="flex flex-1 items-center justify-center p-4 text-center text-xs text-content-muted">Abra uma nota para consultar suas observações.</div>}
+                  </div>
+                </>
+              ) : (
+                <AudioLibraryPanel activeNote={activeNote} allNotes={notes} onNavigateAudio={handleNavigateToAudio} onSaveContent={handleSaveContent} />
+              )}
+            </section>
+          )}
+          {/* Left Resizer Drag Handle */}
+          <div
+            onMouseDown={handleStartLeftResize}
+            className="relative w-1 -ml-0.5 z-20 cursor-col-resize shrink-0 select-none hover:bg-accent/50 active:bg-accent transition-colors duration-150"
+            title="Arraste para redimensionar o painel esquerdo"
+          />
+        </div>
 
         {/* Central Flexible Editor Workspace (Single or Split Panes Lado a Lado / Em Cima e Embaixo) */}
-        <EditorWorkspace
-          vaultPath={vaultPath}
-          observationsPanelTarget={observationsPanelTarget}
-          onOpenNoteByPath={(path, paneId) => navigateToNote(path, false, paneId)}
-          splitLayout={splitLayout}
-          onUpdateSplitLayout={setSplitLayout}
-          splitRatio={splitRatio}
-          onUpdateSplitRatio={setSplitRatio}
-          onSplitRatioCommit={handleSplitRatioCommit}
-          pane1={pane1}
-          onUpdatePane1={setPane1}
-          pane2={pane2}
-          onUpdatePane2={setPane2}
-          activePaneId={activePaneId}
-          onSetActivePaneId={setActivePaneId}
-          allNotes={notes}
-          pdfFiles={pdfFiles}
-          vaultIndex={vaultIndex}
-          settings={settings}
-          isZenMode={isZenMode}
-          onSaveContent={handleSaveContent}
-          onRenameNote={performRename}
-          onNavigateWikiLink={handleNavigateWikiLink}
-          onToggleZenMode={() => setIsZenMode((prev) => !prev)}
-          onOpenHelpModal={() => setIsHelpOpen(true)}
-          onUpdateSettings={updateSettings}
-          onOpenQuickSwitcher={() => setIsQuickSwitcherOpen(true)}
-          onCreateNote={handleCreateNote}
-          pendingTitleFocus={pendingTitleFocus}
-          onTitleFocusHandled={() => setPendingTitleFocus(null)}
-          hasLeftFloatingToggle={!settings.showLeftSidebar && !isZenMode}
-          hasRightFloatingToggle={!settings.showRightSidebar && !isZenMode}
-          pomodoroControl={<PomodoroBar context={pomodoroContext} />}
-          audioNavigation={audioNavigation}
-          onAudioNavigationHandled={handleAudioNavigationHandled}
-        />
+        <div className="workspace-editor flex min-h-0 min-w-0 flex-1">
+          <EditorWorkspace
+            vaultPath={vaultPath}
+            observationsPanelTarget={observationsPanelTarget}
+            observationsFilter={observationsFilter}
+            observationsSearch={observationsSearch}
+            onOpenNoteByPath={(path, paneId) => navigateToNote(path, false, paneId)}
+            splitLayout={splitLayout}
+            onUpdateSplitLayout={setSplitLayout}
+            splitRatio={splitRatio}
+            onUpdateSplitRatio={setSplitRatio}
+            onSplitRatioCommit={handleSplitRatioCommit}
+            pane1={pane1}
+            onUpdatePane1={setPane1}
+            pane2={pane2}
+            onUpdatePane2={setPane2}
+            activePaneId={activePaneId}
+            onSetActivePaneId={setActivePaneId}
+            allNotes={notes}
+            pdfFiles={pdfFiles}
+            vaultIndex={vaultIndex}
+            settings={settings}
+            isZenMode={isZenMode}
+            onSaveContent={handleSaveContent}
+            onRenameNote={performRename}
+            onNavigateWikiLink={handleNavigateWikiLink}
+            onToggleZenMode={() => setIsZenMode((prev) => !prev)}
+            onOpenHelpModal={() => setIsHelpOpen(true)}
+            onUpdateSettings={updateSettings}
+            onOpenQuickSwitcher={() => setIsQuickSwitcherOpen(true)}
+            onCreateNote={handleCreateNote}
+            pendingTitleFocus={pendingTitleFocus}
+            onTitleFocusHandled={() => setPendingTitleFocus(null)}
+            hasLeftFloatingToggle={false}
+            hasRightFloatingToggle={!hasIntegratedTitleBar && canShowRightSidebar}
+            pomodoroControl={<PomodoroBar context={pomodoroContext} />}
+            audioNavigation={audioNavigation}
+            onAudioNavigationHandled={handleAudioNavigationHandled}
+          />
+        </div>
 
-        {settings.showRightSidebar && !isZenMode && (
-          <>
-            {/* Right Resizer Drag Handle */}
-            <div
-              onMouseDown={handleStartRightResize}
-              className="relative w-1 -mr-0.5 z-20 cursor-col-resize shrink-0 select-none hover:bg-accent/50 active:bg-accent transition-colors duration-150"
-              title="Arraste para redimensionar o painel direito"
-            />
-            <BacklinksSidebar
-              width={rightSidebarWidth}
-              vaultPath={vaultPath}
-              onObservationsPanelTarget={setObservationsPanelTarget}
-              vaultName={vaultName}
-              activeNote={activeNote}
-              activePaneId={activePaneId}
-              noteMeta={activeNote ? vaultIndex[activeNote.relativePath] : undefined}
-              allNotes={notes}
-              onSaveContent={handleSaveContent}
-              onOpenNoteByPath={navigateToNote}
-              onNavigateAudio={handleNavigateToAudio}
-              onNavigateWikiLink={handleNavigateWikiLink}
-              onHoverTarget={handleHoverSidebarTarget}
-              onLeaveTarget={handleLeaveSidebarTarget}
-              onCloseSidebar={() => updateSettings({ showRightSidebar: false })}
-            />
-          </>
-        )}
+        <div
+          className="workspace-sidebar workspace-sidebar-right flex h-full shrink-0"
+          data-expanded={isRightSidebarOpen}
+          {...(!isRightSidebarOpen && { inert: '' })}
+        >
+          {/* Right Resizer Drag Handle */}
+          <div
+            onMouseDown={handleStartRightResize}
+            className="relative w-1 -mr-0.5 z-20 cursor-col-resize shrink-0 select-none hover:bg-accent/50 active:bg-accent transition-colors duration-150"
+            title="Arraste para redimensionar o painel direito"
+          />
+          <BacklinksSidebar
+            width={rightSidebarWidth}
+            isOpen={isRightSidebarOpen}
+            inTitleBar={hasIntegratedTitleBar}
+            activeNote={activeNote}
+            activePaneId={activePaneId}
+            noteMeta={activeNote ? vaultIndex[activeNote.relativePath] : undefined}
+            onOpenNoteByPath={navigateToNote}
+            onHoverTarget={handleHoverSidebarTarget}
+            onLeaveTarget={handleLeaveSidebarTarget}
+            onCloseSidebar={hasIntegratedTitleBar ? undefined : () => updateSettings({ showRightSidebar: false })}
+          />
+        </div>
       </div>
 
       {/* Modals */}
@@ -1586,17 +1745,10 @@ export function App(): React.ReactElement {
           </div>
         )}
 
-      {/* Discord-Style Loading Screens */}
-      {isStartupLoading && (
-        <DiscordLoadingScreen
-          mode="startup"
-          subtitle={startupMessage}
-        />
-      )}
+      {startup && <StartupLoadingScreen {...startup} />}
 
       {showUpdateOverlay && appUpdateState?.phase === 'downloading' && (
         <DiscordLoadingScreen
-          mode="update"
           title="Atualizando o Notes MD"
           subtitle={`Baixando atualização ${appUpdateState.availableVersion ? `v${appUpdateState.availableVersion}` : ''} (${appUpdateState.downloadPercent ?? 0}%)...`}
           progress={appUpdateState.downloadPercent ?? 0}
@@ -1608,7 +1760,6 @@ export function App(): React.ReactElement {
       {(appUpdateState?.phase === 'installing' ||
         (showUpdateOverlay && appUpdateState?.phase === 'downloaded')) && (
         <DiscordLoadingScreen
-          mode="update"
           title="Reiniciando para Atualizar"
           subtitle="Instalando nova versão e reiniciando o aplicativo..."
           progress={100}

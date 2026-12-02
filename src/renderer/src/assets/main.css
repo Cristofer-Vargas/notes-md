@@ -257,6 +257,140 @@ button svg { stroke-width: 1.7; }
   -webkit-app-region: no-drag;
 }
 
+.window-titlebar {
+  height: var(--workspace-titlebar-height);
+}
+
+.window-titlebar-tabs-clip {
+  position: absolute;
+  left: env(titlebar-area-x, 0px);
+  top: env(titlebar-area-y, 0px);
+  width: env(titlebar-area-width, 100%);
+  height: max(36px, env(titlebar-area-height, 36px));
+  overflow: hidden;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.window-titlebar-tab-content {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  grid-auto-flow: column;
+  align-items: stretch;
+}
+
+@property --workspace-left-sidebar {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --workspace-right-sidebar {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+.workspace-shell {
+  --workspace-titlebar-height: 0px;
+  --workspace-sidebar-duration: 180ms;
+  transition-property: --workspace-left-sidebar, --workspace-right-sidebar;
+  transition-duration: var(--workspace-sidebar-duration);
+  transition-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.workspace-shell[data-integrated-titlebar] {
+  --workspace-titlebar-height: max(36px, calc(env(titlebar-area-y, 0px) + env(titlebar-area-height, 36px)));
+}
+
+.workspace-editor {
+  padding-top: var(--workspace-titlebar-height);
+}
+
+.workspace-activity-rail {
+  padding-top: calc(var(--workspace-titlebar-height) + 8px);
+}
+
+.workspace-shell[data-integrated-titlebar] .workspace-left-sidebar-heading {
+  height: var(--workspace-titlebar-height);
+  padding-block: 0;
+}
+
+.workspace-caption-clearance {
+  /* Keep the panel tabs clear of the toggle and the native caption as the panel slides. */
+  width: min(100%, calc(100vw - env(titlebar-area-width, 100vw) - env(titlebar-area-x, 0px) + 36px + var(--workspace-right-sidebar-full-width) - var(--workspace-right-sidebar)));
+  height: calc(var(--workspace-titlebar-height) - 1px);
+}
+
+.workspace-shell[data-resizing-sidebar] {
+  --workspace-sidebar-duration: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell {
+    --workspace-sidebar-duration: 0ms;
+  }
+}
+
+.workspace-sidebar {
+  overflow: clip;
+}
+
+.workspace-sidebar-left {
+  width: var(--workspace-left-sidebar);
+}
+
+.workspace-sidebar-right {
+  width: var(--workspace-right-sidebar);
+}
+
+.workspace-sidebar[data-expanded='false'] {
+  visibility: hidden;
+  transition: visibility 0s var(--workspace-sidebar-duration);
+}
+
+.editor-pane-tab-list::-webkit-scrollbar {
+  height: 3px;
+}
+
+.workspace-draggable {
+  transition-property: color, background-color, border-color, opacity, scale;
+  transition-duration: 120ms;
+}
+
+.workspace-draggable:active:not([data-drag-placeholder]) {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-draggable:active:not([data-drag-source]) {
+    scale: 0.98;
+  }
+}
+
+.workspace-draggable[data-drag-placeholder] {
+  opacity: 0;
+}
+
+.workspace-drag-preview {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  scale: none;
+  translate: none !important;
+  opacity: 1 !important;
+  background: var(--bg-primary);
+  outline: 1px solid var(--accent-color);
+  box-shadow: 0 4px 12px #0003;
+}
+
+.editor-toolbar-popup {
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
 .settings-window { font-family: Geist, 'Segoe UI', sans-serif; }
 [data-theme='light'] .app-logo { content: url('./logo-black.png'); }
 [data-theme='dark'] .app-logo { content: url('./logo-white.png'); }
@@ -951,6 +1085,23 @@ button svg { stroke-width: 1.7; }
   animation: headingTargetPulse 1.4s ease-out;
   border-radius: 6px;
   transition: background-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+@property --startup-progress {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.startup-loading-ring {
+  background: conic-gradient(var(--accent-color) var(--startup-progress), var(--border-color) 0);
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .startup-loading-ring {
+    transition: --startup-progress 160ms ease-out;
+  }
 }
 
 /* Discord-Style Loading Screen Animations */

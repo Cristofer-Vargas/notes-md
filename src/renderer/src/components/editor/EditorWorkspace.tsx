@@ -8,6 +8,7 @@ import type {
 } from '../../types/app'
 import type { VaultFileEntry, VaultNoteData } from '../../../../preload/index.d'
 import type { VaultAudioNavigationTarget } from '../../services/vaultAudioReferences'
+import { moveInOrder } from '../../utils/dragReorder'
 import {
   EditorPaneView,
   type DraggedTabInfo,
@@ -17,6 +18,8 @@ import {
 interface EditorWorkspaceProps {
   vaultPath: string
   observationsPanelTarget: HTMLDivElement | null
+  observationsFilter: 'current' | 'vault'
+  observationsSearch: string
   onOpenNoteByPath: (path: string, paneId: 'pane-1' | 'pane-2') => void
   splitLayout: SplitLayoutMode
   onUpdateSplitLayout: (layout: SplitLayoutMode) => void
@@ -54,6 +57,8 @@ interface EditorWorkspaceProps {
 export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
   vaultPath,
   observationsPanelTarget,
+  observationsFilter,
+  observationsSearch,
   onOpenNoteByPath,
   splitLayout,
   onUpdateSplitLayout,
@@ -247,9 +252,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
     toIndex: number
   ): void => {
     const updater = (prev: EditorPaneState): EditorPaneState => {
-      const nextTabs = [...prev.tabs]
-      const [moved] = nextTabs.splice(fromIndex, 1)
-      nextTabs.splice(toIndex, 0, moved)
+      const nextTabs = moveInOrder(prev.tabs, fromIndex, toIndex)
+      if (nextTabs === prev.tabs) return prev
       return { ...prev, tabs: nextTabs }
     }
 
@@ -257,28 +261,6 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       onUpdatePane1(updater)
     } else {
       onUpdatePane2(updater)
-    }
-  }
-
-  // Split Pane Button action
-  const handleSplit = (sourcePaneId: 'pane-1' | 'pane-2', direction: 'horizontal' | 'vertical'): void => {
-    if (splitLayout === 'single') {
-      const sourcePane = sourcePaneId === 'pane-1' ? pane1 : pane2
-      const activeTab = sourcePane.tabs.find((t) => t.relativePath === sourcePane.activeNotePath)
-
-      if (activeTab) {
-        onUpdatePane2(() => ({
-          id: 'pane-2',
-          tabs: [{ ...activeTab }],
-          activeNotePath: activeTab.relativePath
-        }))
-      }
-
-      onUpdateSplitLayout(direction)
-      onSetActivePaneId('pane-2')
-    } else if (splitLayout !== direction) {
-      // Toggle between horizontal and vertical split
-      onUpdateSplitLayout(direction)
     }
   }
 
@@ -299,11 +281,6 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
       onUpdateSplitLayout('single')
       onSetActivePaneId('pane-1')
     }
-  }
-
-  // Toggle layout direction
-  const handleToggleLayout = (): void => {
-    onUpdateSplitLayout(splitLayout === 'horizontal' ? 'vertical' : 'horizontal')
   }
 
   // Handle Drag-and-Drop drop on a Pane
@@ -555,6 +532,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
         <EditorPaneView
           vaultPath={vaultPath}
           observationsPanelTarget={observationsPanelTarget}
+          observationsFilter={observationsFilter}
+          observationsSearch={observationsSearch}
           onOpenNoteByPath={(path) => onOpenNoteByPath(path, 'pane-1')}
           pane={pane1}
           isActivePane={activePaneId === 'pane-1'}
@@ -571,9 +550,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           onCloseTab={(path, e) => handleCloseTab('pane-1', path, e)}
           onReorderTabs={(from, to) => handleReorderTabs('pane-1', from, to)}
           onNewNote={() => onCreateNote('', 'pane-1')}
-          onSplit={(direction) => handleSplit('pane-1', direction)}
           onClosePane={() => handleClosePane('pane-1')}
-          onToggleLayout={handleToggleLayout}
           onDropNote={(path, zone) => handleDropNote('pane-1', path, zone)}
           onSaveContent={onSaveContent}
           onRenameNote={onRenameNote}
@@ -621,6 +598,8 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
           <EditorPaneView
             vaultPath={vaultPath}
             observationsPanelTarget={observationsPanelTarget}
+            observationsFilter={observationsFilter}
+            observationsSearch={observationsSearch}
             onOpenNoteByPath={(path) => onOpenNoteByPath(path, 'pane-2')}
             pane={pane2}
             isActivePane={activePaneId === 'pane-2'}
@@ -637,9 +616,7 @@ export const EditorWorkspace: React.FC<EditorWorkspaceProps> = ({
             onCloseTab={(path, e) => handleCloseTab('pane-2', path, e)}
             onReorderTabs={(from, to) => handleReorderTabs('pane-2', from, to)}
             onNewNote={() => onCreateNote('', 'pane-2')}
-            onSplit={(direction) => handleSplit('pane-2', direction)}
             onClosePane={() => handleClosePane('pane-2')}
-            onToggleLayout={handleToggleLayout}
             onDropNote={(path, zone) => handleDropNote('pane-2', path, zone)}
             onSaveContent={onSaveContent}
             onRenameNote={onRenameNote}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import logoImg from '../../assets/logo.png'
 import { Badge, Button } from '../ui'
-import { Sparkles, Download, RotateCcw } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 
 const DISCORD_STYLE_TIPS = [
   'Conecte notas digitando [[ e selecionando a ideia desejada para criar um WikiLink.',
@@ -15,7 +15,6 @@ const DISCORD_STYLE_TIPS = [
 ]
 
 export interface DiscordLoadingScreenProps {
-  mode: 'startup' | 'update'
   title?: string
   subtitle?: string
   progress?: number
@@ -24,7 +23,6 @@ export interface DiscordLoadingScreenProps {
 }
 
 export const DiscordLoadingScreen: React.FC<DiscordLoadingScreenProps> = ({
-  mode,
   title,
   subtitle,
   progress,
@@ -41,7 +39,6 @@ export const DiscordLoadingScreen: React.FC<DiscordLoadingScreenProps> = ({
     return () => clearInterval(timer)
   }, [])
 
-  const defaultTitle = mode === 'startup' ? 'Notes MD' : 'Atualizando o Notes MD'
   const isDeterminate = typeof progress === 'number' && !isNaN(progress)
   const clampedProgress = isDeterminate ? Math.max(0, Math.min(100, Math.round(progress))) : null
 
@@ -55,7 +52,7 @@ export const DiscordLoadingScreen: React.FC<DiscordLoadingScreenProps> = ({
     >
       {/* Top spacer */}
       <div className="w-full flex justify-end">
-        {mode === 'update' && onDismiss && isDeterminate && clampedProgress !== 100 && (
+        {onDismiss && isDeterminate && clampedProgress !== 100 && (
           <Button variant="ghost" size="xs" onClick={onDismiss}>
             Continuar em segundo plano
           </Button>
@@ -80,7 +77,7 @@ export const DiscordLoadingScreen: React.FC<DiscordLoadingScreenProps> = ({
         <div className="space-y-1.5">
           <div className="flex items-center justify-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-content-primary">
-              {title || defaultTitle}
+              {title || 'Atualizando o Notes MD'}
             </h1>
             {version && (
               <Badge variant="accent" size="sm">
@@ -89,7 +86,7 @@ export const DiscordLoadingScreen: React.FC<DiscordLoadingScreenProps> = ({
             )}
           </div>
           <p className="text-xs text-content-secondary max-w-xs transition-all duration-200">
-            {subtitle || (mode === 'startup' ? 'Iniciando espaço de trabalho...' : 'Preparando atualização...')}
+            {subtitle || 'Preparando atualização...'}
           </p>
         </div>
 
@@ -108,14 +105,10 @@ export const DiscordLoadingScreen: React.FC<DiscordLoadingScreenProps> = ({
 
           <div className="flex items-center justify-between text-[11px] font-mono text-content-muted px-0.5">
             <span>
-              {mode === 'startup'
-                ? 'Carregando Vault'
-                : clampedProgress === 100
-                  ? 'Pronto para reiniciar'
-                  : 'Sincronizando'}
+              {clampedProgress === 100 ? 'Pronto para reiniciar' : 'Sincronizando'}
             </span>
             <span>
-              {isDeterminate ? `${clampedProgress}%` : mode === 'startup' ? 'Notes MD' : 'Aguarde...'}
+              {isDeterminate ? `${clampedProgress}%` : 'Aguarde...'}
             </span>
           </div>
         </div>

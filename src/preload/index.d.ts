@@ -124,10 +124,7 @@ export interface ElectronAPI {
   openImageWindow: (vaultPath: string, relativePath: string, fileName: string) => Promise<void>
   openSettingsWindow: () => Promise<void>
   closeCurrentWindow: () => Promise<void>
-  minimizeCurrentWindow: () => Promise<void>
-  toggleMaximizeCurrentWindow: () => Promise<boolean>
-  isCurrentWindowMaximized: () => Promise<boolean>
-  onWindowMaximizedChanged: (callback: (isMaximized: boolean) => void) => () => void
+  setTitleBarSymbolColor: (color: string) => Promise<void>
   broadcastSettings: (settings: unknown) => Promise<void>
   onSettingsChanged: (callback: (settings: unknown) => void) => () => void
   getAppRuntimeInfo: () => Promise<AppRuntimeInfo>
