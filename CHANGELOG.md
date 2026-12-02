@@ -1,3 +1,23 @@
+# [1.9.0](https://github.com/Cristofer-Vargas/notes-md/compare/v1.8.0...v1.9.0) (2026-12-02)
+
+
+### Correções
+
+* ajuste da posição do botão de mostrar painel direito que ficava por cima do botao da janela ([](https://github.com/Cristofer-Vargas/notes-md/commit/0c99343e0680ddc096fdc9962e20894543599b4d))
+* ajuste de sobreposição da barra de ferramentas com divisório de janelas quando dividida ([](https://github.com/Cristofer-Vargas/notes-md/commit/301bd0fff30f64cba3dff9ae00bb2e8ad795f582))
+* barra de rolagem não interefe no tamanho da nota ([](https://github.com/Cristofer-Vargas/notes-md/commit/68f5b73db01503b63364d63a4a261649a08d067d))
+
+
+### Desempenho
+
+* pdf Viewer agora salva a posição da ultima vez que o app foi fechado ([](https://github.com/Cristofer-Vargas/notes-md/commit/95d07f159f722793e640def50cbb80b6bc8b8b73))
+
+
+### Novos Recursos
+
+* leitor de pdf nativo dentro da guia no app ([](https://github.com/Cristofer-Vargas/notes-md/commit/881e24aa88a86977c08693b6c99cbd61f57dcde4))
+* **workspace:** reorganizar a janela e o fluxo de inicialização ([](https://github.com/Cristofer-Vargas/notes-md/commit/f0c4381468235c581cd222f7469236b34810fbae))
+
 # [1.8.0](https://github.com/Cristofer-Vargas/notes-md/compare/v1.7.0...v1.8.0) (2026-11-30)
 
 
