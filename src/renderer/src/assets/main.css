@@ -35,7 +35,7 @@
 .preview-wysiwyg .ProseMirror .heading-decoration-group {
   display: none;
 }
-.side-note-preview .ProseMirror p:first-child,
+.side-note-preview .ProseMirror > p:first-child,
 .side-note-preview .ProseMirror :is(h1, h2, h3, h4, h5, h6):first-child {
   margin-top: 0;
 }
@@ -497,6 +497,7 @@ button svg { stroke-width: 1.7; }
 
 /* Note WYSIWYG Hover Preview (Obsidian Page Preview style) */
 .preview-wysiwyg .ProseMirror {
+  --editor-paragraph-spacing: 0.35em;
   min-height: auto;
   padding: 0;
   font-size: 13.5px;
@@ -522,11 +523,6 @@ button svg { stroke-width: 1.7; }
   margin-bottom: 0.2em;
 }
 
-.preview-wysiwyg .ProseMirror p {
-  margin-top: 0.35em;
-  margin-bottom: 0.35em;
-}
-
 .preview-wysiwyg .ProseMirror blockquote {
   padding-left: 0.75rem;
   margin: 0.5rem 0;
@@ -544,13 +540,7 @@ button svg { stroke-width: 1.7; }
 }
 
 .ProseMirror p {
-  margin-top: 0.55em;
-  margin-bottom: 0.55em;
-}
-
-.ProseMirror > p {
-  margin-top: var(--editor-paragraph-spacing, 0.55em);
-  margin-bottom: var(--editor-paragraph-spacing, 0.55em);
+  margin-block: var(--editor-paragraph-spacing, 0.55em);
 }
 
 .ProseMirror hr {
@@ -595,7 +585,7 @@ button svg { stroke-width: 1.7; }
   display: flex;
   align-items: center;
   height: 1lh;
-  margin-top: 0.55em;
+  margin-top: var(--editor-paragraph-spacing, 0.55em);
   user-select: none;
 }
 
