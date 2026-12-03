@@ -26,6 +26,7 @@ import Superscript from '@tiptap/extension-superscript'
 
 import { FontSizeExtension } from './extensions/FontSizeExtension'
 import { ListExit } from './extensions/ListExit'
+import { findOutdentRange, tabIndentAction, TAB_INDENT, TabIndent } from './extensions/TabIndent'
 import { WikiLinkExtension } from './extensions/WikiLinkExtension'
 import { EditorToolbar } from './EditorToolbar'
 import { AudioRecorderDialog, type AudioRecorderMotionAnchor } from './AudioRecorderDialog'
@@ -581,6 +582,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       Italic.extend({ inclusive: false }),
       Strike.extend({ inclusive: false }),
       ListExit,
+      TabIndent,
       CustomCodeBlock.configure({
         lowlight,
         defaultLanguage: 'plaintext'
@@ -1952,6 +1954,24 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                   e.preventDefault()
                   void flushPendingSave().catch(() => {})
                   return
+                }
+                const indentAction = tabIndentAction(nativeEvent)
+                if (indentAction) {
+                  const textarea = e.currentTarget
+                  const { selectionStart, selectionEnd, selectionDirection } = textarea
+                  const range = indentAction === 'outdent'
+                    ? findOutdentRange(textarea.value, selectionStart)
+                    : { from: selectionStart, to: selectionStart }
+                  if (range) {
+                    e.preventDefault()
+                    const indent = indentAction === 'indent' ? TAB_INDENT : ''
+                    textarea.setRangeText(indent, range.from, range.to, 'preserve')
+                    if (indent) {
+                      textarea.setSelectionRange(selectionStart + indent.length, selectionEnd + indent.length, selectionDirection)
+                    }
+                    updateRawMarkdown(textarea.value)
+                    return
+                  }
                 }
                 const inlineKey = inlineFormattingKey(nativeEvent)
                 if (inlineKey) {
