@@ -1,3 +1,20 @@
+# [2.0.0](https://github.com/Cristofer-Vargas/notes-md/compare/v1.9.0...v2.0.0) (2026-12-03)
+
+
+### Desempenho
+
+* melhorando a tela de login para ser a primeira a abrir e carregar o restante posteriormente ([](https://github.com/Cristofer-Vargas/notes-md/commit/86277d9aa9428bd35a1868f445c9fe88ef609e84))
+
+
+### Novos Recursos
+
+* **pomodoro:** removendo funcionalidade de pomodoro e conteúdos relacionados ([](https://github.com/Cristofer-Vargas/notes-md/commit/4610fd53c0de0adff6631386395ec7817284faf8))
+
+
+### BREAKING CHANGE
+
+* **pomodoro:** pomodoro
+
 # [1.9.0](https://github.com/Cristofer-Vargas/notes-md/compare/v1.8.0...v1.9.0) (2026-12-02)
 
 
