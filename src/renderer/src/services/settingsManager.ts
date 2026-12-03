@@ -5,11 +5,12 @@ import {
 } from '../../../shared/discordPresence'
 
 export const SETTINGS_STORAGE_KEY = 'notes-md:settings:v1'
+export const DEFAULT_EDITOR_FONT = 'Arial'
+const DEFAULT_EDITOR_FONT_STACK = `${DEFAULT_EDITOR_FONT}, sans-serif`
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   accent: 'lime',
-  fontFamily: 'sans',
   customFontFamily: '',
   editorFontWeight: '300',
   baseFontSize: 16,
@@ -29,23 +30,19 @@ export const DEFAULT_SETTINGS: AppSettings = {
   discordPresence: DEFAULT_DISCORD_PRESENCE_SETTINGS
 }
 
-const FONT_FAMILY_STACKS: Record<AppSettings['fontFamily'], string> = {
-  sans: 'Geist, "Segoe UI", system-ui, sans-serif',
-  serif: 'Georgia, "Times New Roman", serif',
-  mono: '"IBM Plex Mono", Consolas, "Courier New", monospace'
-}
-
-export function getEditorFontStack(settings: Pick<AppSettings, 'fontFamily' | 'customFontFamily'>): string {
+export function getEditorFontStack(settings: Pick<AppSettings, 'customFontFamily'>): string {
   const customFont = settings.customFontFamily?.replace(/[\u0000-\u001f\u007f]/g, '').trim()
-  if (!customFont) return FONT_FAMILY_STACKS[settings.fontFamily]
-  return `${JSON.stringify(customFont)}, ${FONT_FAMILY_STACKS[settings.fontFamily]}`
+  return customFont
+    ? `${JSON.stringify(customFont)}, ${DEFAULT_EDITOR_FONT_STACK}`
+    : DEFAULT_EDITOR_FONT_STACK
 }
 
 export function loadSettings(): AppSettings {
   try {
     const saved = localStorage.getItem(SETTINGS_STORAGE_KEY)
     if (!saved) return DEFAULT_SETTINGS
-    const parsed = JSON.parse(saved) as Partial<AppSettings>
+    const parsed = JSON.parse(saved) as Partial<AppSettings> & { fontFamily?: string }
+    delete parsed.fontFamily
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,

@@ -266,7 +266,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     noteTitleInput,
     activeNote?.fullPath,
     settings.baseFontSize,
-    settings.fontFamily,
     settings.customFontFamily,
     resizeNoteTitle
   ])

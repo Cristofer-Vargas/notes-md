@@ -81,7 +81,7 @@ Para apenas usar o aplicativo sem compilar o código-fonte, baixe os artefatos o
 
 - ✍️ **Editor Híbrido Completo (WYSIWYG + Código Markdown)**:
   - Títulos `H1`–`H6` recolhíveis (fold) preservando o estado na sessão, com opção de estilo destacado para títulos e subtítulos.
-  - Personalização tipográfica completa: escolha entre presets (`Geist`, `Georgia`, `IBM Plex Mono`) ou **qualquer fonte instalada no sistema**, além de tamanho base, peso da fonte (`200`–`500`) e espaçamentos (altura de linha, parágrafo, letras e palavras).
+  - O editor usa **Arial** por padrão e permite escolher uma fonte do sistema. Tamanho base, espessura do texto e espaçamentos são ajustáveis.
   - Tabelas interativas, listas de tarefas (`- [ ]`), cores de texto, marca-texto multicolorido (com atalho rápido `Ctrl+G` para laranja), blocos de código com realce sintático multilinguagem e renderização de diagramas **Mermaid.js**.
   - Formatação rápida ao selecionar texto com `*`, `_`, `~`, `` ` `` ou `=`, além de movimentação (`Ctrl+↑/↓`) e duplicação (`Ctrl+Alt+↑/↓`) de blocos.
   - Cópia limpa em texto puro e alternância instantânea entre **Modo Visual (WYSIWYG)** e **Código Fonte Markdown** (`Ctrl+/`).

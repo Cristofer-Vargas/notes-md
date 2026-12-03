@@ -4,8 +4,6 @@ export type ThemeMode = 'light' | 'dark' | 'sepia'
 
 export type AccentPreset = 'lime' | 'blue' | 'purple' | 'emerald' | 'amber' | 'rose'
 
-export type FontFamilyPreset = 'sans' | 'serif' | 'mono'
-
 export type PageWidthPreset = 'standard' | 'wide' | 'full'
 
 export type CanvasStylePreset = 'paper' | 'flat'
@@ -40,7 +38,6 @@ export interface RecentVault {
 export interface AppSettings {
   theme: ThemeMode
   accent: AccentPreset
-  fontFamily: FontFamilyPreset
   customFontFamily: string
   editorFontWeight: EditorFontWeightPreset
   baseFontSize: number // 14 to 22

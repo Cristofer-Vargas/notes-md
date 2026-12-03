@@ -5,7 +5,6 @@ import {
   Moon,
   BookOpen,
   Palette,
-  Type,
   Layout,
   SpellCheck,
   Check,
@@ -34,15 +33,12 @@ import type {
   AccentPreset,
   AppSettings,
   CanvasStylePreset,
-  EditorFontWeightPreset,
-  FontFamilyPreset,
   PageWidthPreset,
   ShortcutActionId,
   ThemeMode
 } from '../../types/app'
 import { Button, IconButton, Badge, Input, Switch } from '../ui'
 import { SelectionButton } from '../ui/SelectionButton'
-import { RangeInput } from '../ui/RangeInput'
 import {
   SHORTCUT_DEFINITIONS,
   formatShortcutDisplay,
@@ -50,7 +46,6 @@ import {
   getShortcutKey,
   findShortcutConflict
 } from '../../services/shortcutService'
-import { getEditorFontStack } from '../../services/settingsManager'
 import { useFloatingModal } from './useFloatingModal'
 import { ResizeHandles } from './ResizeHandles'
 import { cn } from '../../utils/cn'
@@ -61,6 +56,7 @@ import {
 } from '../../../../shared/discordPresence'
 import type { AppRuntimeInfo, AppUpdateState } from '../../../../shared/appUpdate'
 import { AppUpdatesSection } from './AppUpdatesSection'
+import { EditorSettingsSection } from './EditorSettingsSection'
 import appLogo from '../../assets/logo.png'
 
 interface SettingsModalProps {
@@ -180,25 +176,6 @@ const ACCENT_OPTIONS: Array<{ id: AccentPreset; label: string; hex: string; dark
   { id: 'rose', label: 'Rosa Carmesim', hex: '#e11d48', darkHex: '#ff79c6' }
 ]
 
-const FONT_OPTIONS: Array<{ id: FontFamilyPreset; label: string; sample: string }> = [
-  { id: 'sans', label: 'Geist', sample: 'Abc 123' },
-  { id: 'serif', label: 'Serifada Editorial (Georgia)', sample: 'Abc 123' },
-  { id: 'mono', label: 'IBM Plex Mono', sample: 'Abc 123' }
-]
-const SYSTEM_FONT_BATCH_SIZE = 36
-
-const FONT_WEIGHT_OPTIONS: Array<{
-  id: EditorFontWeightPreset
-  label: string
-  desc: string
-  weight: number
-}> = [
-  { id: '200', label: 'Extra Fina (200)', desc: 'Suave, leve e respirável', weight: 200 },
-  { id: '300', label: 'Fina (300)', desc: 'Padrão leve com traço bem definido', weight: 300 },
-  { id: '400', label: 'Regular (400)', desc: 'Espessura clássica e encorpada', weight: 400 },
-  { id: '500', label: 'Média (500)', desc: 'Traço firme para leitura com alto contraste', weight: 500 }
-]
-
 const SPELLCHECK_LANG_OPTIONS: Array<{ id: string; label: string; nativeName: string; flag: string }> = [
   { id: 'pt-BR', label: 'Português', nativeName: 'Brasil', flag: '🇧🇷' },
   { id: 'en-US', label: 'Inglês', nativeName: 'Estados Unidos', flag: '🇺🇸' },
@@ -222,11 +199,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [newIgnoredWord, setNewIgnoredWord] = useState('')
   const [recordingActionId, setRecordingActionId] = useState<ShortcutActionId | null>(null)
   const [shortcutSearch, setShortcutSearch] = useState('')
-  const [systemFonts, setSystemFonts] = useState<string[]>([])
-  const [systemFontsLoading, setSystemFontsLoading] = useState(false)
-  const [systemFontsUnavailable, setSystemFontsUnavailable] = useState(false)
-  const [fontSearch, setFontSearch] = useState('')
-  const [visibleSystemFontCount, setVisibleSystemFontCount] = useState(SYSTEM_FONT_BATCH_SIZE)
   const [discordStatus, setDiscordStatus] = useState<DiscordPresenceStatus>({
     state: 'disabled',
     message: 'Presença do Discord desativada.',
@@ -246,35 +218,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setActiveTab(initialTab)
     }
   }, [isOpen, initialTab])
-
-  useEffect(() => {
-    if (!isOpen || activeTab !== 'typography') return
-    if (!window.electronAPI?.getSystemFonts) {
-      setSystemFontsUnavailable(true)
-      return
-    }
-
-    let mounted = true
-    setSystemFontsLoading(true)
-    setSystemFontsUnavailable(false)
-    window.electronAPI.getSystemFonts()
-      .then((fonts) => {
-        if (mounted) setSystemFonts(fonts)
-      })
-      .catch(() => {
-        if (mounted) setSystemFontsUnavailable(true)
-      })
-      .finally(() => {
-        if (mounted) setSystemFontsLoading(false)
-      })
-
-    return () => { mounted = false }
-  }, [isOpen, activeTab])
-
-  const filteredSystemFonts = useMemo(() => {
-    const query = fontSearch.trim().toLocaleLowerCase()
-    return systemFonts.filter((font) => !query || font.toLocaleLowerCase().includes(query))
-  }, [systemFonts, fontSearch])
 
   // Listen to keyboard events when recording a shortcut
   useEffect(() => {
@@ -455,7 +398,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   }
 
-  const currentWeight = settings.editorFontWeight || '300'
   const discordSettings = settings.discordPresence
   const discordApplicationIdIsValid = isValidDiscordApplicationId(
     discordSettings.applicationId
@@ -690,248 +632,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             )}
 
-            {/* 2. TIPOGRAFIA & EDITOR */}
             {activeTab === 'typography' && (
-              <div className="space-y-6 animate-in fade-in duration-150">
-                {/* Font Family */}
-                <section className="space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-content-muted">
-                    <Type className="w-3.5 h-3.5 text-accent" />
-                    <span>Fonte do editor</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {FONT_OPTIONS.map((f) => {
-                      const active = !settings.customFontFamily && settings.fontFamily === f.id
-                      return (
-                        <SelectionButton
-                          key={f.id}
-                          aria-pressed={active}
-                          type="button"
-                          onClick={() => onUpdateSettings({ fontFamily: f.id, customFontFamily: '' })}
-                          className={cn(
-                            'p-3 rounded-md border text-left transition-all cursor-pointer',
-                            active
-                              ? 'border-accent bg-accent-soft ring-1 ring-accent/50'
-                              : 'border-surface-border bg-surface-secondary hover:border-accent/40'
-                          )}
-                        >
-                          <div className={cn('text-sm font-bold text-content-primary mb-0.5', f.id === 'serif' ? 'font-serif' : f.id === 'mono' ? 'font-mono' : 'font-sans')}>{f.sample}</div>
-                          <div className="text-xs text-content-secondary">{f.label}</div>
-                        </SelectionButton>
-                      )
-                    })}
-                  </div>
-
-                  <div className="space-y-2 rounded-md border border-surface-border bg-surface-secondary p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-content-primary">Fontes instaladas no sistema</span>
-                      <span className="text-[11px] text-content-muted">
-                        {systemFontsLoading ? 'Carregando…' : `${systemFonts.length} disponíveis`}
-                      </span>
-                    </div>
-                    <Input
-                      leftIcon={<Search className="h-3.5 w-3.5" />}
-                      value={fontSearch}
-                      onChange={(event) => {
-                        setFontSearch(event.target.value)
-                        setVisibleSystemFontCount(SYSTEM_FONT_BATCH_SIZE)
-                      }}
-                      placeholder="Buscar uma fonte instalada..."
-                      aria-label="Buscar fontes instaladas"
-                    />
-                    <div
-                      role="listbox"
-                      aria-label="Fontes do sistema"
-                      onScroll={(event) => {
-                        const list = event.currentTarget
-                        if (list.scrollTop + list.clientHeight >= list.scrollHeight - 48) {
-                          setVisibleSystemFontCount((count) => Math.min(count + SYSTEM_FONT_BATCH_SIZE, filteredSystemFonts.length))
-                        }
-                      }}
-                      className="max-h-40 space-y-1 overflow-y-auto rounded-sm border border-surface-border bg-surface-bg p-1"
-                    >
-                      {filteredSystemFonts.slice(0, visibleSystemFontCount).map((font) => {
-                        const selected = (settings.customFontFamily || '').toLocaleLowerCase() === font.toLocaleLowerCase()
-                        return (
-                          <SelectionButton
-                            key={font}
-                            role="option"
-                            aria-selected={selected}
-                            type="button"
-                            onClick={() => onUpdateSettings({ customFontFamily: font })}
-                            className={cn(
-                              'flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors',
-                              selected ? 'bg-accent-soft text-accent' : 'text-content-primary hover:bg-surface-tertiary'
-                            )}
-                          >
-                            <span className="truncate" style={{ fontFamily: getEditorFontStack({ ...settings, customFontFamily: font }) }}>{font}</span>
-                            {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
-                          </SelectionButton>
-                        )
-                      })}
-                      {filteredSystemFonts.length === 0 && !systemFontsLoading && (
-                        <p className="px-2 py-2 text-xs text-content-muted">
-                          {systemFonts.length ? 'Nenhuma fonte encontrada.' : 'Não foi possível carregar a lista de fontes deste sistema.'}
-                        </p>
-                      )}
-                      {visibleSystemFontCount < filteredSystemFonts.length && (
-                        <p aria-live="polite" className="px-2 py-2 text-center text-[11px] text-content-muted">
-                          Role para carregar mais fontes ({filteredSystemFonts.length - visibleSystemFontCount} restantes)
-                        </p>
-                      )}
-                    </div>
-                    {systemFontsUnavailable && (
-                      <p className="text-[11px] text-content-muted">Você também pode digitar o nome de uma fonte instalada:</p>
-                    )}
-                    {fontSearch.trim() && !systemFonts.some((font) => font.toLocaleLowerCase() === fontSearch.trim().toLocaleLowerCase()) && (
-                      <SelectionButton
-                        type="button"
-                        onClick={() => onUpdateSettings({ customFontFamily: fontSearch.trim() })}
-                        className="w-full rounded-sm border border-surface-border px-2 py-1.5 text-left text-xs text-content-secondary hover:bg-surface-tertiary"
-                      >
-                        Usar “{fontSearch.trim()}” se estiver instalada
-                      </SelectionButton>
-                    )}
-                    {settings.customFontFamily && (
-                      <p className="text-[11px] text-content-muted">
-                        Fonte atual: <span className="font-medium text-content-primary">{settings.customFontFamily}</span>
-                      </p>
-                    )}
-                  </div>
-                </section>
-
-                {/* Font Weight Configuration (Requested Feature) */}
-                <section className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold uppercase tracking-wider text-content-muted">
-                      Espessura do texto
-                    </div>
-                    <Badge variant="accent" size="sm">
-                      Atual: {currentWeight} (Padrão 300)
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-content-secondary leading-relaxed">
-                    O texto padrão das notas fica mais leve e elegante, enquanto os títulos e termos em <strong>negrito</strong> permanecem destacados (600 a 800).
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {FONT_WEIGHT_OPTIONS.map((w) => {
-                      const active = currentWeight === w.id
-                      return (
-                        <SelectionButton
-                          key={w.id}
-                          aria-pressed={active}
-                          type="button"
-                          onClick={() => onUpdateSettings({ editorFontWeight: w.id })}
-                          className={cn(
-                            'p-3 rounded-md border text-left transition-all cursor-pointer',
-                            active
-                              ? 'border-accent bg-accent-soft ring-1 ring-accent/50'
-                              : 'border-surface-border bg-surface-secondary hover:border-accent/40'
-                          )}
-                        >
-                          <div
-                            className="text-sm text-content-primary mb-0.5 flex items-center justify-between"
-                            style={{ fontWeight: w.weight }}
-                          >
-                            <span>{w.label}</span>
-                            {active && <Check className="w-4 h-4 text-accent" />}
-                          </div>
-                          <div className="text-[11px] text-content-muted">{w.desc}</div>
-                        </SelectionButton>
-                      )
-                    })}
-                  </div>
-                </section>
-
-                {/* Font Size & Line Height */}
-                <section className="space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-content-muted">
-                    Tamanho e espaçamento
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="p-3 rounded-md bg-surface-secondary border border-surface-border space-y-1.5">
-                      <div className="flex justify-between text-xs">
-                        <span className="font-medium text-content-primary">Tamanho Base da Fonte</span>
-                        <span className="font-bold text-accent">{settings.baseFontSize}px</span>
-                      </div>
-                      <RangeInput
-                        min={13}
-                        max={22}
-                        step={1}
-                        value={settings.baseFontSize}
-                        onChange={(e) => onUpdateSettings({ baseFontSize: Number(e.target.value) })}
-                        aria-label="Tamanho base da fonte"
-                      />
-                    </div>
-
-                    <div className="p-3 rounded-md bg-surface-secondary border border-surface-border space-y-1.5">
-                      <div className="flex justify-between text-xs">
-                        <span className="font-medium text-content-primary">Espaçamento entre Linhas</span>
-                        <span className="font-bold text-accent">{settings.lineHeight.toFixed(1)}</span>
-                      </div>
-                      <RangeInput
-                        min={1.4}
-                        max={2.1}
-                        step={0.1}
-                        value={settings.lineHeight}
-                        onChange={(e) => onUpdateSettings({ lineHeight: Number(e.target.value) })}
-                        aria-label="Espaçamento entre linhas"
-                      />
-                    </div>
-                    <div className="p-3 rounded-md bg-surface-secondary border border-surface-border space-y-1.5">
-                      <div className="flex justify-between text-xs"><span className="font-medium text-content-primary">Espaçamento entre parágrafos</span><span className="font-bold text-accent">{settings.paragraphSpacing.toFixed(2)} em</span></div>
-                      <RangeInput min={0} max={1.5} step={0.05} value={settings.paragraphSpacing} onChange={(event) => onUpdateSettings({ paragraphSpacing: Number(event.target.value) })} aria-label="Espaçamento entre parágrafos" />
-                      <p className="text-[11px] text-content-muted">Altera a distância entre parágrafos no editor visual.</p>
-                    </div>
-                    <div className="p-3 rounded-md bg-surface-secondary border border-surface-border space-y-1.5">
-                      <div className="flex justify-between text-xs"><span className="font-medium text-content-primary">Espaçamento entre letras</span><span className="font-bold text-accent">{settings.letterSpacing.toFixed(2)} em</span></div>
-                      <RangeInput min={-0.05} max={0.15} step={0.01} value={settings.letterSpacing} onChange={(event) => onUpdateSettings({ letterSpacing: Number(event.target.value) })} aria-label="Espaçamento entre letras" />
-                    </div>
-                    <div className="p-3 rounded-md bg-surface-secondary border border-surface-border space-y-1.5">
-                      <div className="flex justify-between text-xs"><span className="font-medium text-content-primary">Espaçamento entre palavras</span><span className="font-bold text-accent">{settings.wordSpacing.toFixed(2)} em</span></div>
-                      <RangeInput min={0} max={0.3} step={0.01} value={settings.wordSpacing} onChange={(event) => onUpdateSettings({ wordSpacing: Number(event.target.value) })} aria-label="Espaçamento entre palavras" />
-                    </div>
-                  </div>
-                </section>
-
-                <section className="flex items-center justify-between gap-4 rounded-md border border-surface-border bg-surface-secondary p-3">
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium text-content-primary">Destaque visual dos títulos</p>
-                    <p className="text-xs text-content-muted">
-                      Mostra os marcadores por nível e o sublinhado especial dos títulos principais.
-                    </p>
-                  </div>
-                  <Switch
-                    checked={settings.headingHighlightEnabled}
-                    onCheckedChange={(checked) => onUpdateSettings({ headingHighlightEnabled: checked })}
-                    label="Ativar destaque visual dos títulos"
-                  />
-                </section>
-
-                {/* Interactive Live Sample Box */}
-                <section className="p-3.5 rounded-md bg-surface-secondary border border-surface-border space-y-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-content-muted flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-accent" />
-                    <span>Prévia</span>
-                  </div>
-                  <div
-                    className="p-3 rounded-lg bg-surface-bg border border-surface-border/80 text-content-primary"
-                    style={{
-                      fontFamily: getEditorFontStack(settings),
-                      fontSize: `${settings.baseFontSize}px`,
-                      lineHeight: settings.lineHeight,
-                      fontWeight: Number(currentWeight),
-                      letterSpacing: `${settings.letterSpacing}em`,
-                      wordSpacing: `${settings.wordSpacing}em`
-                    }}
-                  >
-                    <p>Este é um parágrafo de exemplo com <strong>palavras em negrito</strong> e termos em <em className="italic text-[var(--note-italic-color)]">itálico</em>.</p>
-                    <p style={{ marginTop: `${settings.paragraphSpacing}em` }}>Um segundo parágrafo mostra a distância entre os textos e os espaços escolhidos.</p>
-                  </div>
-                </section>
-              </div>
+              <EditorSettingsSection settings={settings} onUpdateSettings={onUpdateSettings} />
             )}
 
             {/* 3. ORTOGRAFIA & IDIOMAS */}

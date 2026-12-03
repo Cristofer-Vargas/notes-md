@@ -14,7 +14,6 @@ import { DEFAULT_DISCORD_PRESENCE_SETTINGS } from '../../../../shared/discordPre
 const mockSettings: AppSettings = {
   theme: 'light',
   accent: 'blue',
-  fontFamily: 'sans',
   customFontFamily: '',
   editorFontWeight: '200',
   baseFontSize: 16,

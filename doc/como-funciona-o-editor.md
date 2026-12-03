@@ -37,7 +37,7 @@ O Notes-MD usa o **TipTap**, uma biblioteca moderna construída sobre o **ProseM
   - Crie tabelas interativas, checklists (`- [ ]`), cores de texto, marca-texto multicolorido, blocos de código com realce sintático (`lowlight`) e diagramas **Mermaid.js** com alternância entre edição e visualização.
 - **Áudio Integrado às Notas**: grave pelo microfone diretamente da barra do editor (com pausa/continuação, prévia e conversão local para MP3 em `.notes-md/audio/`) e reproduza por um player compacto com forma de onda embutido na nota.
 - **Observações Laterais (Side Notes)**: ancore comentários e anotações paralelas a trechos específicos do texto, visualizando-os na lateral da nota (com memória de colapso por nota) ou na aba **Observações** do painel direito.
-- **Tipografia, Largura e Sessão**: escolha fontes do sistema ou presets (`Geist`, `Georgia`, `IBM Plex Mono`), peso (`200`–`500`), tamanho base, espaçamentos (linha, parágrafo, letras e palavras), largura da página, Modo Zen (`F11`) e restauração automática das abas, divisões, rolagem e pastas expandidas por cofre (`vaultSession.ts`).
+- **Tipografia, largura e sessão**. O editor usa Arial por padrão. Em **Configurações → Editor**, escolha uma fonte nas opções do sistema e ajuste a espessura (`200`–`500`), o tamanho e os espaçamentos de linhas, parágrafos, letras e palavras. Cada ajuste de tamanho ou espaçamento pode ser redefinido individualmente. O app também oferece largura da página, Modo Zen (`F11`) e restauração automática das abas, divisões, rolagem e pastas expandidas por cofre (`vaultSession.ts`).
 
 ---
 

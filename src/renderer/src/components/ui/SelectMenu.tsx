@@ -1,7 +1,8 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, type LucideIcon } from 'lucide-react'
 import { SelectionButton } from './SelectionButton'
+import { useAnchoredMenuPosition } from './useAnchoredMenuPosition'
 import { cn } from '../../utils/cn'
 
 export interface SelectMenuOption {
@@ -25,34 +26,11 @@ interface SelectMenuProps {
 export function SelectMenu({ value, options, label, icon: Icon, disabled, className, onChange }: SelectMenuProps): React.ReactElement {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
-  const [position, setPosition] = useState<React.CSSProperties>({ left: 0, top: 0, width: 224, maxHeight: 300 })
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const position = useAnchoredMenuPosition(open, triggerRef)
   const listId = useId()
   const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value))
-
-  useLayoutEffect(() => {
-    if (!open) return
-    const updatePosition = (): void => {
-      const rect = triggerRef.current?.getBoundingClientRect()
-      if (!rect) return
-      const width = Math.min(Math.max(224, rect.width), window.innerWidth - 16)
-      const availableBelow = window.innerHeight - rect.bottom - 8
-      const availableAbove = rect.top - 8
-      const above = availableBelow < 220 && availableAbove > availableBelow
-      const maxHeight = Math.max(80, Math.min(384, above ? availableAbove - 4 : availableBelow - 4))
-      setPosition({
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
-        ...(above ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
-        width,
-        maxHeight
-      })
-    }
-    updatePosition()
-    window.addEventListener('resize', updatePosition)
-    window.addEventListener('scroll', updatePosition, true)
-    return () => { window.removeEventListener('resize', updatePosition); window.removeEventListener('scroll', updatePosition, true) }
-  }, [open, options.length])
 
   useEffect(() => {
     if (!open) return

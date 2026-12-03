@@ -3,6 +3,7 @@ import {
   loadSettings,
   saveSettings,
   applyThemeToDocument,
+  getEditorFontStack,
   DEFAULT_SETTINGS,
   SETTINGS_STORAGE_KEY
 } from '../settingsManager'
@@ -104,6 +105,16 @@ describe('settingsManager — Gerenciamento e Sincronização de Configurações
     expect(loaded.accent).toBe('purple')
     expect(loaded.editorFontWeight).toBe('400')
     expect(loaded.baseFontSize).toBe(18)
+  })
+
+  it('usa Arial ao carregar um preset antigo e preserva a fonte instalada já escolhida', () => {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ fontFamily: 'serif' }))
+    const settings = loadSettings()
+    expect(settings).not.toHaveProperty('fontFamily')
+    expect(getEditorFontStack(settings)).toBe('Arial, sans-serif')
+
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ fontFamily: 'mono', customFontFamily: 'Segoe UI' }))
+    expect(getEditorFontStack(loadSettings())).toBe('"Segoe UI", Arial, sans-serif')
   })
 
   it('aplica tema, acento e classes semânticas no documentElement', () => {
