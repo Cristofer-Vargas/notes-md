@@ -1,3 +1,10 @@
+## [2.0.1](https://github.com/Cristofer-Vargas/notes-md/compare/v2.0.0...v2.0.1) (2026-12-10)
+
+
+### Correções
+
+* personalização de espaçamento de paragrafos atingem todos os paragrafos agora ([](https://github.com/Cristofer-Vargas/notes-md/commit/ae2e91f06d689a1a13cb95056bc2a09c096f5203))
+
 # [2.0.0](https://github.com/Cristofer-Vargas/notes-md/compare/v1.9.0...v2.0.0) (2026-12-03)
 
 
