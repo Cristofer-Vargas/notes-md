@@ -331,7 +331,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
             e.preventDefault()
             e.stopPropagation()
           }}
-          className={`flex flex-1 min-w-0 items-center gap-1 ${tabBarHost ? 'window-titlebar-controls pointer-events-auto' : ''}`}
+          className={`flex min-w-0 items-center gap-1 ${tabBarHost ? 'window-titlebar-controls pointer-events-auto' : 'flex-1'}`}
         >
           <div
             ref={tabListRef}
@@ -484,7 +484,7 @@ export const EditorPaneView: React.FC<EditorPaneViewProps> = ({
           />
         </div>
 
-        {tabBarHost && <div aria-hidden="true" className="w-5 shrink-0 self-stretch" />}
+        {tabBarHost && <div aria-hidden="true" className="window-titlebar-drag pointer-events-auto min-w-[48px] flex-1 self-stretch" />}
       </div>
   )
 
